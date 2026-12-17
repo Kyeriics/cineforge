@@ -31,3 +31,16 @@
 .empty-icon{border-color:#665334;color:var(--gold-soft)}
 .modal{border-color:#665334}
 .toast{border-color:#665334}
+
+/* Screenplay and scene workspace */
+.scene-workspace{max-width:900px}
+.scene-card{background:#191318;border:1px solid #494247;border-radius:10px;padding:20px;margin:0 0 16px}
+.scene-card-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-bottom:15px;border-bottom:1px solid #343034;margin-bottom:8px}
+.scene-card-head h3{font-family:'Playfair Display',serif;font-size:21px;font-weight:500;margin:5px 0 0;color:#e7e9ec}
+.scene-number{font-size:8px;letter-spacing:1.7px;color:var(--gold-soft)}
+.scene-head-actions{display:flex;align-items:center;gap:8px}
+.scene-head-actions select{background:#121112;border:1px solid #665334;border-radius:5px;color:#d0b675;padding:8px;font-size:9px}
+.scene-fields{display:grid;grid-template-columns:1fr 1fr;gap:0 13px}
+.field-label select[multiple]{min-height:86px}
+.field-hint{display:block;color:#948b91;font-size:8px;margin-top:6px}
+@media(max-width:650px){.scene-card{padding:14px}.scene-fields{grid-template-columns:1fr}.scene-card-head{align-items:flex-start}.scene-head-actions{flex-direction:column-reverse;align-items:flex-end}}
