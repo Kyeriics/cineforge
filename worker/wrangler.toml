@@ -1,0 +1,7 @@
+name = "cineforge-ai-gateway"
+main = "index.js"
+compatibility_date = "2026-12-17"
+
+[vars]
+APP_ORIGIN = "https://kyeriics.github.io"
+OPENAI_MODEL = "gpt-6-luna"
