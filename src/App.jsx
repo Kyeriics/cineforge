@@ -29,7 +29,8 @@ export default function App() {
   const [activeId, setActiveId] = useState(null);
   const [toast, setToast] = useState("");
   const [showSettings, setShowSettings] = useState(false);
-  const [backupBusy, setBackupBusy] = useState(false);\n  const [aiConfig, setAiConfig] = useState({ endpoint: "", accessCode: "" });
+  const [backupBusy, setBackupBusy] = useState(false);
+  const [aiConfig, setAiConfig] = useState({ endpoint: "", accessCode: "" });
 
   useEffect(() => {
     (async () => {
@@ -39,7 +40,8 @@ export default function App() {
         for (const item of p) await saveProject(item);
       }
       setProjects(p.sort((a,b) => b.updatedAt - a.updatedAt));
-      setMedia(await getMedia());\n      setAiConfig((await getSetting("aiConfig")) || { endpoint: "", accessCode: "" });
+      setMedia(await getMedia());
+      setAiConfig((await getSetting("aiConfig")) || { endpoint: "", accessCode: "" });
     })();
   }, []);
 
@@ -56,12 +58,19 @@ export default function App() {
     setTimeout(() => setToast(""), 2600);
   }
 
-  async function saveAIConfig(config) {\n    const clean = { endpoint: config.endpoint.trim().replace(/\\/$/, ""), accessCode: config.accessCode.trim() };\n    await saveSetting("aiConfig", clean);\n    setAiConfig(clean);\n    setToast("AI connection settings saved on this device"); setTimeout(() => setToast(""), 2600);\n  }\n\n  async function createDirectorProject(data) {
+  async function saveAIConfig(config) {
+    const clean = { endpoint: config.endpoint.trim().replace(/\\/$/, ""), accessCode: config.accessCode.trim() };
+    await saveSetting("aiConfig", clean);
+    setAiConfig(clean);
+    setToast("AI connection settings saved on this device"); setTimeout(() => setToast(""), 2600);
+  }
+
+  async function createDirectorProject(data) {
     const isSeries = data.format === "Series";
     const seasonTotal = isSeries ? Number(data.seasons) : 1;
     const episodeTotal = isSeries ? Number(data.episodes) : 1;
-    const cast = [data.protagonist.trim(),...data.characters.split("\\n").map(x=>x.trim()).filter(Boolean)].filter(Boolean).filter((x,i,a)=>a.indexOf(x)===i);
-    const places = data.locations.split("\\n").map(x=>x.trim()).filter(Boolean);
+    const cast = [data.protagonist.trim(),...data.characters.split("\n").map(x=>x.trim()).filter(Boolean)].filter(Boolean).filter((x,i,a)=>a.indexOf(x)===i);
+    const places = data.locations.split("\n").map(x=>x.trim()).filter(Boolean);
     const beats = [
       { title: "Opening image", purpose: "Establish the world, tone and central character.", action: `Introduce the world of ${data.title}. Show the central character in a moment that reveals the story's atmosphere and their current situation.` },
       { title: "Inciting discovery", purpose: "Disrupt the ordinary world and create a question the audience needs answered.", action: `A discovery, encounter or event connected to this premise changes the direction of the story: ${data.premise}` },
@@ -194,7 +203,8 @@ export default function App() {
       </div>
     </main>
 
-    {modal === "new" && <NewProjectModal onClose={() => setModal("")} onCreate={createProject}/>}\n    {modal === "director" && <DirectorModal onClose={() => setModal("")} onCreate={createDirectorProject}/>}
+    {modal === "new" && <NewProjectModal onClose={() => setModal("")} onCreate={createProject}/>}
+    {modal === "director" && <DirectorModal onClose={() => setModal("")} onCreate={createDirectorProject}/>}
     {showSettings && <SettingsModal onClose={() => setShowSettings(false)} onExport={exportBackup} onImport={importBackup} backupBusy={backupBusy} aiConfig={aiConfig} onSaveAI={saveAIConfig}/> }
     {toast && <div className="toast"><ShieldCheck size={16}/>{toast}</div>}
   </div>;
@@ -265,7 +275,8 @@ function ProjectEditor({project,aiConfig,onSave,onBack,onDelete}) {
         <button className="add-episode" onClick={()=>addEpisode(season.id)}><Plus size={15}/> Add episode</button>
       </div>)}
     </div>}
-    {tab==="scenes" && <SceneEditor scenes={draft.scenes||[]} seasons={draft.seasons} characters={draft.characters||[]} locations={draft.locations||[]} onChange={v=>update("scenes",v)}/>}\n    {tab==="aiwriter" && <AIWriter project={draft} aiConfig={aiConfig} onApply={(target,value)=>{ if(target==="synopsis") update("synopsis",value); else if(target.startsWith("episode:")) { const id=target.slice(8); update("seasons",draft.seasons.map(s=>({...s,episodes:s.episodes.map(e=>e.id===id?{...e,description:value}:e)}))); } else if(target.startsWith("scene-action:")||target.startsWith("scene-dialogue:")) { const [field,id]=target.split(":"); update("scenes",(draft.scenes||[]).map(s=>s.id===id?{...s,[field==="scene-action"?"action":"dialogue"]:value}:s)); } else if(target.startsWith("character:")) { const id=target.slice(10); update("characters",(draft.characters||[]).map(x=>x.id===id?{...x,details:value}:x)); } }} /> }
+    {tab==="scenes" && <SceneEditor scenes={draft.scenes||[]} seasons={draft.seasons} characters={draft.characters||[]} locations={draft.locations||[]} onChange={v=>update("scenes",v)}/>}
+    {tab==="aiwriter" && <AIWriter project={draft} aiConfig={aiConfig} onApply={(target,value)=>{ if(target==="synopsis") update("synopsis",value); else if(target.startsWith("episode:")) { const id=target.slice(8); update("seasons",draft.seasons.map(s=>({...s,episodes:s.episodes.map(e=>e.id===id?{...e,description:value}:e)}))); } else if(target.startsWith("scene-action:")||target.startsWith("scene-dialogue:")) { const [field,id]=target.split(":"); update("scenes",(draft.scenes||[]).map(s=>s.id===id?{...s,[field==="scene-action"?"action":"dialogue"]:value}:s)); } else if(target.startsWith("character:")) { const id=target.slice(10); update("characters",(draft.characters||[]).map(x=>x.id===id?{...x,details:value}:x)); } }} /> }
     {tab==="characters" && <EntityEditor title="Character bible" subtitle="Keep recurring characters consistent across every episode." items={draft.characters||[]} onChange={v=>update("characters",v)} namePlaceholder="Character name" detailPlaceholder="Appearance, personality, history, voice, relationships and continuity notes..."/>}
     {tab==="locations" && <EntityEditor title="Location bible" subtitle="Track the places your stories return to." items={draft.locations||[]} onChange={v=>update("locations",v)} namePlaceholder="Location name" detailPlaceholder="Visual description, atmosphere, layout, recurring details and continuity notes..."/>}
     <div className="save-reminder"><ShieldCheck size={16}/> Changes are saved to this browser when you select Save changes.</div>
@@ -304,7 +315,8 @@ function EntityEditor({title,subtitle,items,onChange,namePlaceholder,detailPlace
 }
 function Workshop({projects,onCreate,onOpen,onCreateDirector}) {
   return <div className="page-wrap"><div className="page-heading"><div><div className="eyebrow">IDEA TO SCREEN</div><h1>Story workshop</h1><p className="subheading">Build the foundation of a story before turning it into scenes and episodes.</p></div><button className="primary-button" onClick={onCreate}><Plus size={17}/> Start a story</button></div>
-    <div className="director-launch"><div><div className="eyebrow">YOUR AI DIRECTOR WORKFLOW</div><h2>Start with an idea. Build a production plan.</h2><p>Turn your premise into a structured starting blueprint with seasons, episodes, scene beats and continuity notes.</p><small>Blueprint generation currently runs locally. Live AI writing and generation will require a secure provider connection.</small></div><button className="primary-button" onClick={()=>onCreateDirector()}><WandSparkles size={16}/> Open Story Director</button></div>\n    <div className="workshop-grid">
+    <div className="director-launch"><div><div className="eyebrow">YOUR AI DIRECTOR WORKFLOW</div><h2>Start with an idea. Build a production plan.</h2><p>Turn your premise into a structured starting blueprint with seasons, episodes, scene beats and continuity notes.</p><small>Blueprint generation currently runs locally. Live AI writing and generation will require a secure provider connection.</small></div><button className="primary-button" onClick={()=>onCreateDirector()}><WandSparkles size={16}/> Open Story Director</button></div>
+    <div className="workshop-grid">
       <div className="workshop-card featured"><div className="workshop-icon"><WandSparkles size={21}/></div><div className="eyebrow">STORY DEVELOPMENT</div><h2>Build your story world</h2><p>Capture the premise, genre, characters, locations and the rules that keep your fictional world consistent.</p><span className="coming-tag">FOUNDATION AVAILABLE</span></div>
       <div className="workshop-card"><div className="workshop-icon"><Layers3 size={21}/></div><div className="eyebrow">EPISODIC STRUCTURE</div><h2>Plan seasons & episodes</h2><p>Break a larger narrative into seasons, episode summaries, arcs and cliffhangers.</p><span className="coming-tag">BASIC TOOLS AVAILABLE</span></div>
       <div className="workshop-card"><div className="workshop-icon"><Video size={21}/></div><div className="eyebrow">SCENE PRODUCTION</div><h2>Prepare scenes for video</h2><p>Scene breakdowns, dialogue drafting, shot lists and generation prompts are planned for the next build stage.</p><span className="coming-tag muted">NEXT BUILD STAGE</span></div>
@@ -406,6 +418,7 @@ function AIWriter({project,aiConfig,onApply}) {
     </div>
   </div>;
 }
-\nfunction SettingsModal({onClose,onExport,onImport,backupBusy,aiConfig,onSaveAI}) {
+
+function SettingsModal({onClose,onExport,onImport,backupBusy,aiConfig,onSaveAI}) {
   return <div className="modal-backdrop" onMouseDown={e=>e.target===e.currentTarget&&onClose()}><div className="modal"><div className="modal-head"><div><div className="eyebrow">STUDIO PREFERENCES</div><h2>Settings</h2></div><button className="mini-icon" onClick={onClose}><X size={19}/></button></div><div className="settings-block"><ShieldCheck size={20}/><div><b>Local-first privacy</b><p>Your productions and imported media are saved in this browser on this device. They are not sent to a cloud service.</p></div></div><div className="settings-block"><Save size={20}/><div><b>Backup & restore</b><p>Export a backup file to keep a copy of your projects, episode plans, continuity notes and imported media. Restore it on this browser later.</p><div className="backup-actions"><button className="outline-button" onClick={onExport} disabled={backupBusy}><Save size={14}/> {backupBusy ? "Preparing…" : "Export backup"}</button><label className="outline-button backup-import">Import backup<input type="file" accept="application/json,.json" onChange={onImport}/></label></div></div></div><div className="settings-block ai-settings"><Sparkles size={20}/><div><b>AI Story Director connection</b><p>Connect a private server-side AI gateway. Your OpenAI API key belongs in the gateway secret settings, never in this app. The gateway address and access code are stored only in this browser.</p><label className="field-label">AI gateway URL<input value={aiConfig.endpoint} onChange={e=>setAiDraft(x=>({...x,endpoint:e.target.value}))} placeholder="https://your-worker.workers.dev"/></label><label className="field-label">Private access code<input type="password" value={aiConfig.accessCode} onChange={e=>setAiDraft(x=>({...x,accessCode:e.target.value}))} placeholder="Gateway access code"/></label><small className="field-hint">Saving these fields stores them on this device. Do not paste your OpenAI API key here.</small></div></div><div className="settings-block"><CircleHelp size={20}/><div><b>Early access build</b><p>Current tools include production management, episode planning, character and location notes, local media storage, and backup/restore.</p></div></div><div className="modal-actions"><button className="primary-button" onClick={onClose}>Done</button></div></div></div>;
 }
