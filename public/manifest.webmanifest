@@ -1,0 +1,14 @@
+{
+  "name": "CineForge — Private Film Studio",
+  "short_name": "CineForge",
+  "description": "Your personal film and series studio.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#100c10",
+  "theme_color": "#100c10",
+  "icons": [
+    { "src": "./cineforge-icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}

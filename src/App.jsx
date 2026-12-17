@@ -1,0 +1,272 @@
+import React, { useEffect, useMemo, useState } from "react";
+import {
+  Aperture, Film, Clapperboard, Library, Settings, Plus, Search, Bell,
+  Play, MoreHorizontal, Sparkles, FolderPlus, Clock3, ChevronRight,
+  Video, BookOpen, WandSparkles, Upload, Trash2, X, Save, ArrowLeft,
+  CircleHelp, ShieldCheck, MonitorPlay, Layers3, FileText
+} from "lucide-react";
+import { getProjects, saveProject, deleteProject, getMedia, saveMedia, deleteMedia } from "./db";
+
+const starter = [
+  { id: "welcome-project", title: "Your first production", genre: "Drama", status: "In development", synopsis: "This is your private creative workspace. Start shaping a story, then divide it into seasons, episodes and scenes.", seasons: [{ id: "s1", title: "Season 1", episodes: [{ id: "e1", title: "Episode 1", description: "The beginning of your story.", status: "Outline" }] }], characters: [], locations: [], updatedAt: Date.now() }
+];
+const navItems = [
+  ["Overview", "overview", Aperture],
+  ["My productions", "productions", Clapperboard],
+  ["Story workshop", "workshop", BookOpen],
+  ["Media library", "library", Library]
+];
+
+function uid() { return Math.random().toString(36).slice(2, 10); }
+function dateLabel(ts) { return new Date(ts || Date.now()).toLocaleDateString(undefined, { month: "short", day: "numeric" }); }
+
+export default function App() {
+  const [page, setPage] = useState("overview");
+  const [projects, setProjects] = useState([]);
+  const [media, setMedia] = useState([]);
+  const [query, setQuery] = useState("");
+  const [modal, setModal] = useState("");
+  const [activeId, setActiveId] = useState(null);
+  const [toast, setToast] = useState("");
+  const [showSettings, setShowSettings] = useState(false);
+  const [backupBusy, setBackupBusy] = useState(false);
+
+  useEffect(() => {
+    (async () => {
+      let p = await getProjects();
+      if (!p.length) {
+        p = starter;
+        for (const item of p) await saveProject(item);
+      }
+      setProjects(p.sort((a,b) => b.updatedAt - a.updatedAt));
+      setMedia(await getMedia());
+    })();
+  }, []);
+
+  const active = projects.find(p => p.id === activeId) || null;
+  const filtered = useMemo(() => projects.filter(p => `${p.title} ${p.genre} ${p.synopsis}`.toLowerCase().includes(query.toLowerCase())), [projects, query]);
+
+  async function persist(project) {
+    const updated = { ...project, updatedAt: Date.now() };
+    await saveProject(updated);
+    const all = (await getProjects()).sort((a,b) => b.updatedAt - a.updatedAt);
+    setProjects(all);
+    setActiveId(updated.id);
+    setToast("Saved to your private library");
+    setTimeout(() => setToast(""), 2600);
+  }
+
+  async function createProject(data) {
+    const project = {
+      id: uid(), title: data.title.trim(), genre: data.genre, status: "In development",
+      synopsis: data.synopsis, seasons: [{ id: uid(), title: "Season 1", episodes: [] }],
+      characters: [], locations: [], updatedAt: Date.now()
+    };
+    await persist(project);
+    setPage("project");
+    setModal("");
+  }
+
+  async function removeProject(id) {
+    await deleteProject(id);
+    setProjects(await getProjects());
+    setActiveId(null);
+    setPage("productions");
+  }
+
+  async function exportBackup() {
+    setBackupBusy(true);
+    try {
+      const payload = { format: "cineforge-backup", version: 1, exportedAt: new Date().toISOString(), projects: await getProjects(), media: await getMedia() };
+      const blob = new Blob([JSON.stringify(payload)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a"); a.href = url; a.download = `cineforge-backup-${new Date().toISOString().slice(0,10)}.json`; a.click();
+      URL.revokeObjectURL(url);
+      setToast("Backup exported"); setTimeout(() => setToast(""), 2600);
+    } catch (error) { setToast("Could not export backup"); setTimeout(() => setToast(""), 2600); }
+    finally { setBackupBusy(false); }
+  }
+
+  async function importBackup(event) {
+    const file = event.target.files?.[0]; if (!file) return;
+    try {
+      const data = JSON.parse(await file.text());
+      if (data.format !== "cineforge-backup" || !Array.isArray(data.projects) || !Array.isArray(data.media)) throw new Error("Invalid backup");
+      for (const project of data.projects) if (project?.id && project?.title) await saveProject(project);
+      for (const item of data.media) if (item?.id && item?.dataUrl) await saveMedia(item);
+      setProjects((await getProjects()).sort((a,b) => b.updatedAt - a.updatedAt)); setMedia(await getMedia());
+      setToast("Backup restored into this browser"); setTimeout(() => setToast(""), 3000);
+    } catch (error) { setToast("That backup file could not be read"); setTimeout(() => setToast(""), 3000); }
+    event.target.value = "";
+  }
+
+  async function importMedia(event) {
+    const files = Array.from(event.target.files || []);
+    for (const file of files) {
+      const dataUrl = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+      await saveMedia({ id: uid(), name: file.name, type: file.type, size: file.size, dataUrl, addedAt: Date.now() });
+    }
+    setMedia(await getMedia());
+    setToast(`${files.length} file${files.length === 1 ? "" : "s"} added to your library`);
+    setTimeout(() => setToast(""), 2600);
+    event.target.value = "";
+  }
+
+  return <div className="app-shell">
+    <aside className="sidebar">
+      <button className="brand" onClick={() => { setPage("overview"); setActiveId(null); }}>
+        <span className="brand-mark"><Aperture size={22}/></span>
+        <span><strong>CINEFORGE</strong><small>YOUR PRIVATE STUDIO</small></span>
+      </button>
+      <div className="side-label">WORKSPACE</div>
+      <nav>
+        {navItems.map(([label, key, Icon]) => <button key={key} className={`nav-item ${page === key || (key === "productions" && page === "project") ? "active" : ""}`} onClick={() => { setPage(key); setActiveId(null); }}>
+          <Icon size={18}/><span>{label}</span>
+        </button>)}
+      </nav>
+      <div className="side-divider"/>
+      <div className="side-label">YOUR SPACE</div>
+      <button className="nav-item" onClick={() => setModal("new")}><FolderPlus size={18}/><span>New production</span><Plus size={15} className="nav-plus"/></button>
+      <div className="sidebar-bottom">
+        <div className="privacy-card"><ShieldCheck size={17}/><div><b>Private by design</b><span>Your projects stay in this browser.</span></div></div>
+        <button className="nav-item settings-link" onClick={() => setShowSettings(true)}><Settings size={18}/><span>Settings</span></button>
+        <div className="version">CINEFORGE · EARLY ACCESS</div>
+      </div>
+    </aside>
+
+    <main className="main">
+      <header className="topbar">
+        <div className="mobile-brand"><Aperture size={19}/> CINEFORGE</div>
+        <div className="breadcrumb"><span>Studio</span><ChevronRight size={14}/><b>{page === "project" ? active?.title || "Production" : pageTitle(page)}</b></div>
+        <div className="top-actions">
+          <div className="searchbox"><Search size={16}/><input value={query} onChange={e => setQuery(e.target.value)} placeholder="Search your studio"/></div>
+          <button className="icon-button" title="Notifications"><Bell size={18}/></button>
+          <div className="avatar">CF</div>
+        </div>
+      </header>
+
+      <div className="content">
+        {page === "overview" && <Overview projects={projects} media={media} onNew={() => setModal("new")} onOpen={(id) => { setActiveId(id); setPage("project"); }} onPage={setPage}/>}
+        {page === "productions" && <Productions projects={filtered} onNew={() => setModal("new")} onOpen={(id) => { setActiveId(id); setPage("project"); }} onDelete={removeProject}/>}
+        {page === "project" && (active ? <ProjectEditor project={active} onSave={persist} onBack={() => setPage("productions")} onDelete={() => removeProject(active.id)}/> : <EmptyState title="Choose a production" body="Select a production from your library or create a new one." action="Create production" onAction={() => setModal("new")}/>)}
+        {page === "workshop" && <Workshop projects={projects} onCreate={() => setModal("new")} onOpen={(id) => { setActiveId(id); setPage("project"); }}/>}
+        {page === "library" && <MediaLibrary media={media} onImport={importMedia} onDelete={async id => { await deleteMedia(id); setMedia(await getMedia()); }}/>}
+      </div>
+    </main>
+
+    {modal === "new" && <NewProjectModal onClose={() => setModal("")} onCreate={createProject}/>}
+    {showSettings && <SettingsModal onClose={() => setShowSettings(false)} onExport={exportBackup} onImport={importBackup} backupBusy={backupBusy}/> }
+    {toast && <div className="toast"><ShieldCheck size={16}/>{toast}</div>}
+  </div>;
+}
+
+function pageTitle(page) { return ({ overview: "Overview", productions: "My productions", workshop: "Story workshop", library: "Media library" })[page] || "Studio"; }
+
+function Overview({ projects, media, onNew, onOpen, onPage }) {
+  const recent = projects.slice(0, 3);
+  const episodes = projects.reduce((n,p) => n + p.seasons.reduce((s,season) => s + season.episodes.length, 0), 0);
+  return <div className="page-wrap">
+    <div className="welcome-row"><div><div className="eyebrow">YOUR CREATIVE SPACE</div><h1>Bring your stories<br/><em>to life.</em></h1><p className="subheading">A private studio for building films, series and worlds from your imagination.</p></div><button className="primary-button" onClick={onNew}><Plus size={17}/> New production</button></div>
+    <div className="hero-panel">
+      <div className="hero-copy"><div className="eyebrow light">THE CINEFORGE WORKFLOW</div><h2>From first idea<br/>to final frame.</h2><p>Shape your story, develop your cast, plan episodes and bring every scene together in one place.</p><button className="text-button" onClick={() => onPage("workshop")}>Explore story workshop <ChevronRight size={16}/></button></div>
+      <div className="hero-art"><div className="art-ring ring-one"/><div className="art-ring ring-two"/><div className="art-center"><Clapperboard size={52} strokeWidth={1}/></div><span className="art-caption">YOUR NEXT STORY STARTS HERE</span></div>
+    </div>
+    <div className="section-heading"><div><div className="eyebrow">AT A GLANCE</div><h2>Your studio</h2></div></div>
+    <div className="stat-grid">
+      <Stat icon={Clapperboard} label="Productions" value={projects.length} note="Stories in your workspace"/>
+      <Stat icon={Layers3} label="Episodes" value={episodes} note="Across all productions"/>
+      <Stat icon={Library} label="Media assets" value={media.length} note="Saved in your library"/>
+    </div>
+    <div className="section-heading recent-heading"><div><div className="eyebrow">PICK UP WHERE YOU LEFT OFF</div><h2>Recent productions</h2></div><button className="quiet-button" onClick={() => onPage("productions")}>View all <ChevronRight size={15}/></button></div>
+    {recent.length ? <div className="production-grid">{recent.map(p => <ProductionCard key={p.id} project={p} onClick={() => onOpen(p.id)}/>)}</div> : <EmptyState title="Your studio is waiting" body="Create your first production to start building a story." action="Create production" onAction={onNew}/>}
+    <div className="build-note"><Sparkles size={18}/><div><b>AI creation tools are the next layer.</b><span>The story and production workspace is being built first. Video generation will connect to a compatible provider once you choose one.</span></div></div>
+  </div>;
+}
+function Stat({icon:Icon,label,value,note}) { return <div className="stat-card"><div className="stat-top"><span>{label}</span><Icon size={17}/></div><strong>{value}</strong><small>{note}</small></div>; }
+
+function Productions({ projects, onNew, onOpen, onDelete }) {
+  return <div className="page-wrap"><div className="page-heading"><div><div className="eyebrow">YOUR PROJECTS</div><h1>My productions</h1><p className="subheading">Every film, series and standalone idea in one private place.</p></div><button className="primary-button" onClick={onNew}><Plus size={17}/> New production</button></div>
+    {projects.length ? <div className="production-grid">{projects.map(p => <ProductionCard key={p.id} project={p} onClick={() => onOpen(p.id)} onDelete={() => onDelete(p.id)}/>)}</div> : <EmptyState title="Nothing here yet" body="Start with a series, a feature film or a standalone short." action="Create production" onAction={onNew}/>}
+  </div>;
+}
+function ProductionCard({project,onClick,onDelete}) {
+  const count = project.seasons.reduce((n,s) => n+s.episodes.length,0);
+  return <article className="production-card">
+    <button className="poster" onClick={onClick}><div className="poster-glow"/><Film size={35}/><span>{project.genre || "UNTITLED PROJECT"}</span><b>{project.title}</b><small>CINEFORGE ORIGINAL</small></button>
+    <div className="card-details"><button className="card-title" onClick={onClick}>{project.title}</button><div className="card-meta">{project.genre} <i/> {project.seasons.length} season{project.seasons.length===1?"":"s"} <i/> {count} episodes</div><div className="card-footer"><span><span className="status-dot"/> {project.status}</span><span>Edited {dateLabel(project.updatedAt)}</span>{onDelete && <button className="mini-icon" title="Delete production" onClick={onDelete}><Trash2 size={14}/></button>}</div></div>
+  </article>;
+}
+function ProjectEditor({project,onSave,onBack,onDelete}) {
+  const [draft,setDraft] = useState(structuredClone(project));
+  const [tab,setTab] = useState("overview");
+  useEffect(() => setDraft(structuredClone(project)),[project.id]);
+  const update = (key,value) => setDraft(d => ({...d,[key]:value}));
+  const seasonCount = draft.seasons.length;
+  const episodeCount = draft.seasons.reduce((n,s)=>n+s.episodes.length,0);
+  function addSeason() { update("seasons",[...draft.seasons,{id:uid(),title:`Season ${seasonCount+1}`,episodes:[]}]); }
+  function addEpisode(seasonId) { update("seasons",draft.seasons.map(s=>s.id===seasonId?{...s,episodes:[...s.episodes,{id:uid(),title:`Episode ${s.episodes.length+1}`,description:"",status:"Outline"}]}:s)); }
+  function editSeason(id,key,value) { update("seasons",draft.seasons.map(s=>s.id===id?{...s,[key]:value}:s)); }
+  function editEpisode(seasonId,episodeId,key,value) { update("seasons",draft.seasons.map(s=>s.id===seasonId?{...s,episodes:s.episodes.map(e=>e.id===episodeId?{...e,[key]:value}:e)}:s)); }
+  function removeEpisode(seasonId,episodeId) { update("seasons",draft.seasons.map(s=>s.id===seasonId?{...s,episodes:s.episodes.filter(e=>e.id!==episodeId)}:s)); }
+  const tabs = [["overview","Overview"],["episodes","Seasons & episodes"],["characters","Characters"],["locations","Locations"]];
+  return <div className="page-wrap editor-wrap">
+    <button className="back-link" onClick={onBack}><ArrowLeft size={15}/> All productions</button>
+    <div className="editor-header"><div><div className="eyebrow">PRODUCTION WORKSPACE</div><h1>{draft.title}</h1><p className="subheading">{draft.genre} · {seasonCount} seasons · {episodeCount} episodes</p></div><div className="header-buttons"><button className="outline-button" onClick={onDelete}><Trash2 size={15}/> Delete</button><button className="primary-button" onClick={()=>onSave(draft)}><Save size={16}/> Save changes</button></div></div>
+    <div className="tabs">{tabs.map(([key,label])=><button key={key} className={tab===key?"selected":""} onClick={()=>setTab(key)}>{label}</button>)}</div>
+    {tab==="overview" && <div className="editor-panel"><div className="panel-title"><div><div className="eyebrow">STORY FOUNDATION</div><h2>Production details</h2></div><FileText size={20}/></div>
+      <label className="field-label">Production title<input value={draft.title} onChange={e=>update("title",e.target.value)}/></label>
+      <label className="field-label">Genre<input value={draft.genre} onChange={e=>update("genre",e.target.value)} placeholder="e.g. Gothic horror, thriller, romance"/></label>
+      <label className="field-label">Synopsis<textarea rows="5" value={draft.synopsis} onChange={e=>update("synopsis",e.target.value)} placeholder="What is this story about?"/></label>
+      <label className="field-label">Production status<select value={draft.status} onChange={e=>update("status",e.target.value)}><option>In development</option><option>Writing</option><option>In production</option><option>Completed</option><option>On hold</option></select></label>
+    </div>}
+    {tab==="episodes" && <div className="episode-area"><div className="section-heading"><div><div className="eyebrow">STRUCTURE YOUR STORY</div><h2>Seasons & episodes</h2></div><button className="outline-button" onClick={addSeason}><Plus size={15}/> Add season</button></div>
+      {draft.seasons.map((season,index)=><div className="season-panel" key={season.id}><div className="season-head"><input value={season.title} onChange={e=>editSeason(season.id,"title",e.target.value)}/><span>{season.episodes.length} episodes</span></div>
+        {season.episodes.map((ep,i)=><div className="episode-row" key={ep.id}><div className="episode-number">{String(i+1).padStart(2,"0")}</div><div className="episode-fields"><input value={ep.title} onChange={e=>editEpisode(season.id,ep.id,"title",e.target.value)} placeholder="Episode title"/><textarea rows="2" value={ep.description} onChange={e=>editEpisode(season.id,ep.id,"description",e.target.value)} placeholder="Episode summary, key events or cliffhanger..."/></div><select value={ep.status} onChange={e=>editEpisode(season.id,ep.id,"status",e.target.value)}><option>Outline</option><option>Writing</option><option>Ready to produce</option><option>Produced</option></select><button className="mini-icon" onClick={()=>removeEpisode(season.id,ep.id)} title="Remove episode"><X size={15}/></button></div>)}
+        <button className="add-episode" onClick={()=>addEpisode(season.id)}><Plus size={15}/> Add episode</button>
+      </div>)}
+    </div>}
+    {tab==="characters" && <EntityEditor title="Character bible" subtitle="Keep recurring characters consistent across every episode." items={draft.characters||[]} onChange={v=>update("characters",v)} namePlaceholder="Character name" detailPlaceholder="Appearance, personality, history, voice, relationships and continuity notes..."/>}
+    {tab==="locations" && <EntityEditor title="Location bible" subtitle="Track the places your stories return to." items={draft.locations||[]} onChange={v=>update("locations",v)} namePlaceholder="Location name" detailPlaceholder="Visual description, atmosphere, layout, recurring details and continuity notes..."/>}
+    <div className="save-reminder"><ShieldCheck size={16}/> Changes are saved to this browser when you select Save changes.</div>
+  </div>;
+}
+function EntityEditor({title,subtitle,items,onChange,namePlaceholder,detailPlaceholder}) {
+  return <div className="editor-panel"><div className="panel-title"><div><div className="eyebrow">CONTINUITY GUIDE</div><h2>{title}</h2><p className="subheading">{subtitle}</p></div><BookOpen size={20}/></div>
+    {items.map(item=><div className="entity-row" key={item.id}><input value={item.name} onChange={e=>onChange(items.map(x=>x.id===item.id?{...x,name:e.target.value}:x))}/><textarea rows="3" value={item.details} onChange={e=>onChange(items.map(x=>x.id===item.id?{...x,details:e.target.value}:x))} placeholder={detailPlaceholder}/><button className="mini-icon" onClick={()=>onChange(items.filter(x=>x.id!==item.id))}><Trash2 size={15}/></button></div>)}
+    <button className="outline-button" onClick={()=>onChange([...items,{id:uid(),name:"",details:""}])}><Plus size={15}/> Add {title.toLowerCase().includes("character")?"character":"location"}</button>
+  </div>;
+}
+function Workshop({projects,onCreate,onOpen}) {
+  return <div className="page-wrap"><div className="page-heading"><div><div className="eyebrow">IDEA TO SCREEN</div><h1>Story workshop</h1><p className="subheading">Build the foundation of a story before turning it into scenes and episodes.</p></div><button className="primary-button" onClick={onCreate}><Plus size={17}/> Start a story</button></div>
+    <div className="workshop-grid">
+      <div className="workshop-card featured"><div className="workshop-icon"><WandSparkles size={21}/></div><div className="eyebrow">STORY DEVELOPMENT</div><h2>Build your story world</h2><p>Capture the premise, genre, characters, locations and the rules that keep your fictional world consistent.</p><span className="coming-tag">FOUNDATION AVAILABLE</span></div>
+      <div className="workshop-card"><div className="workshop-icon"><Layers3 size={21}/></div><div className="eyebrow">EPISODIC STRUCTURE</div><h2>Plan seasons & episodes</h2><p>Break a larger narrative into seasons, episode summaries, arcs and cliffhangers.</p><span className="coming-tag">BASIC TOOLS AVAILABLE</span></div>
+      <div className="workshop-card"><div className="workshop-icon"><Video size={21}/></div><div className="eyebrow">SCENE PRODUCTION</div><h2>Prepare scenes for video</h2><p>Scene breakdowns, dialogue drafting, shot lists and generation prompts are planned for the next build stage.</p><span className="coming-tag muted">NEXT BUILD STAGE</span></div>
+      <div className="workshop-card"><div className="workshop-icon"><MonitorPlay size={21}/></div><div className="eyebrow">AI DIRECTOR</div><h2>Turn a script into a production</h2><p>The future director workflow will organize references, scenes, clips and episode assembly.</p><span className="coming-tag muted">PROVIDER CONNECTION REQUIRED</span></div>
+    </div>
+    <div className="section-heading recent-heading"><div><div className="eyebrow">YOUR CURRENT STORIES</div><h2>Continue developing</h2></div></div>
+    {projects.length ? <div className="compact-projects">{projects.slice(0,4).map(p=><button key={p.id} onClick={()=>onOpen(p.id)}><span className="compact-icon"><Film size={18}/></span><span><b>{p.title}</b><small>{p.genre} · Edited {dateLabel(p.updatedAt)}</small></span><ChevronRight size={16}/></button>)}</div>:<p className="muted-copy">Your productions will appear here.</p>}
+  </div>;
+}
+function MediaLibrary({media,onImport,onDelete}) {
+  return <div className="page-wrap"><div className="page-heading"><div><div className="eyebrow">YOUR PRIVATE ASSETS</div><h1>Media library</h1><p className="subheading">Keep source videos, reference images and finished exports together.</p></div><label className="primary-button upload-button"><Upload size={17}/> Import files<input type="file" accept="image/*,video/*,audio/*" multiple onChange={onImport}/></label></div>
+    <div className="storage-note"><ShieldCheck size={17}/><span>Imported files are stored in this browser's local database. They are not uploaded to a cloud service.</span></div>
+    {media.length ? <div className="media-grid">{media.map(item=><div className="media-card" key={item.id}>{item.type.startsWith("image/")?<img src={item.dataUrl} alt={item.name}/>:item.type.startsWith("video/")?<video src={item.dataUrl} controls/>:<div className="media-placeholder"><Film size={28}/></div>}<div><b title={item.name}>{item.name}</b><small>{(item.size/1024/1024).toFixed(1)} MB</small></div><button className="mini-icon" onClick={()=>onDelete(item.id)}><Trash2 size={15}/></button></div>)}</div>:<EmptyState title="Your media library is empty" body="Import reference images, footage, audio or finished videos to keep them in your private workspace." action="Import files" onAction={()=>document.getElementById("media-import")?.click()}/>}
+    <input id="media-import" type="file" accept="image/*,video/*,audio/*" multiple onChange={onImport} hidden/>
+  </div>;
+}
+function EmptyState({title,body,action,onAction}) { return <div className="empty-state"><div className="empty-icon"><Clapperboard size={25}/></div><h3>{title}</h3><p>{body}</p>{action&&<button className="outline-button" onClick={onAction}><Plus size={15}/>{action}</button>}</div>; }
+function NewProjectModal({onClose,onCreate}) {
+  const [title,setTitle]=useState(""); const [genre,setGenre]=useState("Drama"); const [synopsis,setSynopsis]=useState("");
+  return <div className="modal-backdrop" onMouseDown={e=>e.target===e.currentTarget&&onClose()}><div className="modal"><div className="modal-head"><div><div className="eyebrow">NEW CINEFORGE PROJECT</div><h2>Create a production</h2></div><button className="mini-icon" onClick={onClose}><X size={19}/></button></div><p className="modal-copy">Start a series, feature film or standalone short. You can expand it whenever you're ready.</p>
+    <form onSubmit={e=>{e.preventDefault();if(title.trim())onCreate({title,genre,synopsis});}}><label className="field-label">Production title<input autoFocus required value={title} onChange={e=>setTitle(e.target.value)} placeholder="Give your story a name"/></label><label className="field-label">Primary genre<select value={genre} onChange={e=>setGenre(e.target.value)}>{["Drama","Fantasy","Horror","Psychological horror","Thriller","Romance","Science fiction","Mystery","Action","Comedy","Other"].map(x=><option key={x}>{x}</option>)}</select></label><label className="field-label">Short synopsis<textarea rows="3" value={synopsis} onChange={e=>setSynopsis(e.target.value)} placeholder="A few sentences about the story..."/></label><div className="modal-actions"><button type="button" className="outline-button" onClick={onClose}>Cancel</button><button className="primary-button" type="submit"><Plus size={16}/> Create production</button></div></form>
+  </div></div>;
+}
+function SettingsModal({onClose,onExport,onImport,backupBusy}) {
+  return <div className="modal-backdrop" onMouseDown={e=>e.target===e.currentTarget&&onClose()}><div className="modal"><div className="modal-head"><div><div className="eyebrow">STUDIO PREFERENCES</div><h2>Settings</h2></div><button className="mini-icon" onClick={onClose}><X size={19}/></button></div><div className="settings-block"><ShieldCheck size={20}/><div><b>Local-first privacy</b><p>Your productions and imported media are saved in this browser on this device. They are not sent to a cloud service.</p></div></div><div className="settings-block"><Save size={20}/><div><b>Backup & restore</b><p>Export a backup file to keep a copy of your projects, episode plans, continuity notes and imported media. Restore it on this browser later.</p><div className="backup-actions"><button className="outline-button" onClick={onExport} disabled={backupBusy}><Save size={14}/> {backupBusy ? "Preparing…" : "Export backup"}</button><label className="outline-button backup-import">Import backup<input type="file" accept="application/json,.json" onChange={onImport}/></label></div></div></div><div className="settings-block"><Sparkles size={20}/><div><b>AI provider</b><p>No generation provider is connected yet. Video generation will require a compatible service and may involve usage fees and provider-specific content rules.</p></div></div><div className="settings-block"><CircleHelp size={20}/><div><b>Early access build</b><p>Current tools include production management, episode planning, character and location notes, local media storage, and backup/restore.</p></div></div><div className="modal-actions"><button className="primary-button" onClick={onClose}>Done</button></div></div></div>;
+}
