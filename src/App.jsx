@@ -5,7 +5,7 @@ import {
   Video, BookOpen, WandSparkles, Upload, Trash2, X, Save, ArrowLeft,
   CircleHelp, ShieldCheck, MonitorPlay, Layers3, FileText
 } from "lucide-react";
-import { getProjects, saveProject, deleteProject, getMedia, saveMedia, deleteMedia } from "./db";
+import { getProjects, saveProject, deleteProject, getMedia, saveMedia, deleteMedia, getSetting, saveSetting } from "./db";
 
 const starter = [
   { id: "welcome-project", title: "Your first production", genre: "Drama", status: "In development", synopsis: "This is your private creative workspace. Start shaping a story, then divide it into seasons, episodes and scenes.", seasons: [{ id: "s1", title: "Season 1", episodes: [{ id: "e1", title: "Episode 1", description: "The beginning of your story.", status: "Outline" }] }], characters: [], locations: [], updatedAt: Date.now() }
@@ -29,7 +29,7 @@ export default function App() {
   const [activeId, setActiveId] = useState(null);
   const [toast, setToast] = useState("");
   const [showSettings, setShowSettings] = useState(false);
-  const [backupBusy, setBackupBusy] = useState(false);
+  const [backupBusy, setBackupBusy] = useState(false);\n  const [aiConfig, setAiConfig] = useState({ endpoint: "", accessCode: "" });
 
   useEffect(() => {
     (async () => {
@@ -39,7 +39,7 @@ export default function App() {
         for (const item of p) await saveProject(item);
       }
       setProjects(p.sort((a,b) => b.updatedAt - a.updatedAt));
-      setMedia(await getMedia());
+      setMedia(await getMedia());\n      setAiConfig((await getSetting("aiConfig")) || { endpoint: "", accessCode: "" });
     })();
   }, []);
 
@@ -56,7 +56,7 @@ export default function App() {
     setTimeout(() => setToast(""), 2600);
   }
 
-  async function createDirectorProject(data) {
+  async function saveAIConfig(config) {\n    const clean = { endpoint: config.endpoint.trim().replace(/\\/$/, ""), accessCode: config.accessCode.trim() };\n    await saveSetting("aiConfig", clean);\n    setAiConfig(clean);\n    setToast("AI connection settings saved on this device"); setTimeout(() => setToast(""), 2600);\n  }\n\n  async function createDirectorProject(data) {
     const isSeries = data.format === "Series";
     const seasonTotal = isSeries ? Number(data.seasons) : 1;
     const episodeTotal = isSeries ? Number(data.episodes) : 1;
@@ -188,14 +188,14 @@ export default function App() {
       <div className="content">
         {page === "overview" && <Overview projects={projects} media={media} onNew={() => setModal("new")} onOpen={(id) => { setActiveId(id); setPage("project"); }} onPage={setPage}/>}
         {page === "productions" && <Productions projects={filtered} onNew={() => setModal("new")} onOpen={(id) => { setActiveId(id); setPage("project"); }} onDelete={removeProject}/>}
-        {page === "project" && (active ? <ProjectEditor project={active} onSave={persist} onBack={() => setPage("productions")} onDelete={() => removeProject(active.id)}/> : <EmptyState title="Choose a production" body="Select a production from your library or create a new one." action="Create production" onAction={() => setModal("new")}/>)}
+        {page === "project" && (active ? <ProjectEditor project={active} aiConfig={aiConfig} onSave={persist} onBack={() => setPage("productions")} onDelete={() => removeProject(active.id)}/> : <EmptyState title="Choose a production" body="Select a production from your library or create a new one." action="Create production" onAction={() => setModal("new")}/>)}
         {page === "workshop" && <Workshop projects={projects} onCreate={() => setModal("new")} onCreateDirector={() => setModal("director")} onOpen={(id) => { setActiveId(id); setPage("project"); }}/>}
         {page === "library" && <MediaLibrary media={media} onImport={importMedia} onDelete={async id => { await deleteMedia(id); setMedia(await getMedia()); }}/>}
       </div>
     </main>
 
     {modal === "new" && <NewProjectModal onClose={() => setModal("")} onCreate={createProject}/>}\n    {modal === "director" && <DirectorModal onClose={() => setModal("")} onCreate={createDirectorProject}/>}
-    {showSettings && <SettingsModal onClose={() => setShowSettings(false)} onExport={exportBackup} onImport={importBackup} backupBusy={backupBusy}/> }
+    {showSettings && <SettingsModal onClose={() => setShowSettings(false)} onExport={exportBackup} onImport={importBackup} backupBusy={backupBusy} aiConfig={aiConfig} onSaveAI={saveAIConfig}/> }
     {toast && <div className="toast"><ShieldCheck size={16}/>{toast}</div>}
   </div>;
 }
@@ -236,7 +236,7 @@ function ProductionCard({project,onClick,onDelete}) {
     <div className="card-details"><button className="card-title" onClick={onClick}>{project.title}</button><div className="card-meta">{project.genre} <i/> {project.seasons.length} season{project.seasons.length===1?"":"s"} <i/> {count} episodes</div><div className="card-footer"><span><span className="status-dot"/> {project.status}</span><span>Edited {dateLabel(project.updatedAt)}</span>{onDelete && <button className="mini-icon" title="Delete production" onClick={onDelete}><Trash2 size={14}/></button>}</div></div>
   </article>;
 }
-function ProjectEditor({project,onSave,onBack,onDelete}) {
+function ProjectEditor({project,aiConfig,onSave,onBack,onDelete}) {
   const [draft,setDraft] = useState(structuredClone(project));
   const [tab,setTab] = useState("overview");
   useEffect(() => setDraft(structuredClone(project)),[project.id]);
@@ -248,7 +248,7 @@ function ProjectEditor({project,onSave,onBack,onDelete}) {
   function editSeason(id,key,value) { update("seasons",draft.seasons.map(s=>s.id===id?{...s,[key]:value}:s)); }
   function editEpisode(seasonId,episodeId,key,value) { update("seasons",draft.seasons.map(s=>s.id===seasonId?{...s,episodes:s.episodes.map(e=>e.id===episodeId?{...e,[key]:value}:e)}:s)); }
   function removeEpisode(seasonId,episodeId) { update("seasons",draft.seasons.map(s=>s.id===seasonId?{...s,episodes:s.episodes.filter(e=>e.id!==episodeId)}:s)); }
-  const tabs = [["overview","Overview"],["episodes","Seasons & episodes"],["scenes","Scenes & scripts"],["characters","Characters"],["locations","Locations"]];
+  const tabs = [["overview","Overview"],["episodes","Seasons & episodes"],["scenes","Scenes & scripts"],["aiwriter","AI Writer"],["characters","Characters"],["locations","Locations"]];
   return <div className="page-wrap editor-wrap">
     <button className="back-link" onClick={onBack}><ArrowLeft size={15}/> All productions</button>
     <div className="editor-header"><div><div className="eyebrow">PRODUCTION WORKSPACE</div><h1>{draft.title}</h1><p className="subheading">{draft.genre} · {seasonCount} seasons · {episodeCount} episodes</p></div><div className="header-buttons"><button className="outline-button" onClick={onDelete}><Trash2 size={15}/> Delete</button><button className="primary-button" onClick={()=>onSave(draft)}><Save size={16}/> Save changes</button></div></div>
@@ -265,7 +265,7 @@ function ProjectEditor({project,onSave,onBack,onDelete}) {
         <button className="add-episode" onClick={()=>addEpisode(season.id)}><Plus size={15}/> Add episode</button>
       </div>)}
     </div>}
-    {tab==="scenes" && <SceneEditor scenes={draft.scenes||[]} seasons={draft.seasons} characters={draft.characters||[]} locations={draft.locations||[]} onChange={v=>update("scenes",v)}/>}
+    {tab==="scenes" && <SceneEditor scenes={draft.scenes||[]} seasons={draft.seasons} characters={draft.characters||[]} locations={draft.locations||[]} onChange={v=>update("scenes",v)}/>}\n    {tab==="aiwriter" && <AIWriter project={draft} aiConfig={aiConfig} onApply={(target,value)=>{ if(target==="synopsis") update("synopsis",value); else if(target.startsWith("episode:")) { const id=target.slice(8); update("seasons",draft.seasons.map(s=>({...s,episodes:s.episodes.map(e=>e.id===id?{...e,description:value}:e)}))); } else if(target.startsWith("scene-action:")||target.startsWith("scene-dialogue:")) { const [field,id]=target.split(":"); update("scenes",(draft.scenes||[]).map(s=>s.id===id?{...s,[field==="scene-action"?"action":"dialogue"]:value}:s)); } else if(target.startsWith("character:")) { const id=target.slice(10); update("characters",(draft.characters||[]).map(x=>x.id===id?{...x,details:value}:x)); } }} /> }
     {tab==="characters" && <EntityEditor title="Character bible" subtitle="Keep recurring characters consistent across every episode." items={draft.characters||[]} onChange={v=>update("characters",v)} namePlaceholder="Character name" detailPlaceholder="Appearance, personality, history, voice, relationships and continuity notes..."/>}
     {tab==="locations" && <EntityEditor title="Location bible" subtitle="Track the places your stories return to." items={draft.locations||[]} onChange={v=>update("locations",v)} namePlaceholder="Location name" detailPlaceholder="Visual description, atmosphere, layout, recurring details and continuity notes..."/>}
     <div className="save-reminder"><ShieldCheck size={16}/> Changes are saved to this browser when you select Save changes.</div>
@@ -352,6 +352,60 @@ function DirectorModal({onClose,onCreate}) {
     </form>
   </div></div>;
 }
-\nfunction SettingsModal({onClose,onExport,onImport,backupBusy}) {
-  return <div className="modal-backdrop" onMouseDown={e=>e.target===e.currentTarget&&onClose()}><div className="modal"><div className="modal-head"><div><div className="eyebrow">STUDIO PREFERENCES</div><h2>Settings</h2></div><button className="mini-icon" onClick={onClose}><X size={19}/></button></div><div className="settings-block"><ShieldCheck size={20}/><div><b>Local-first privacy</b><p>Your productions and imported media are saved in this browser on this device. They are not sent to a cloud service.</p></div></div><div className="settings-block"><Save size={20}/><div><b>Backup & restore</b><p>Export a backup file to keep a copy of your projects, episode plans, continuity notes and imported media. Restore it on this browser later.</p><div className="backup-actions"><button className="outline-button" onClick={onExport} disabled={backupBusy}><Save size={14}/> {backupBusy ? "Preparing…" : "Export backup"}</button><label className="outline-button backup-import">Import backup<input type="file" accept="application/json,.json" onChange={onImport}/></label></div></div></div><div className="settings-block"><Sparkles size={20}/><div><b>AI provider</b><p>No generation provider is connected yet. Video generation will require a compatible service and may involve usage fees and provider-specific content rules.</p></div></div><div className="settings-block"><CircleHelp size={20}/><div><b>Early access build</b><p>Current tools include production management, episode planning, character and location notes, local media storage, and backup/restore.</p></div></div><div className="modal-actions"><button className="primary-button" onClick={onClose}>Done</button></div></div></div>;
+\n
+function AIWriter({project,aiConfig,onApply}) {
+  const [task,setTask]=useState("Develop the story premise into a compelling narrative");
+  const [extra,setExtra]=useState("");
+  const [target,setTarget]=useState("synopsis");
+  const [result,setResult]=useState("");
+  const [busy,setBusy]=useState(false);
+  const [error,setError]=useState("");
+  const [status,setStatus]=useState("");
+  const tasks=[
+    "Develop the story premise into a compelling narrative",
+    "Create a season arc with escalating stakes and a satisfying finale",
+    "Write a detailed episode outline with A, B and C storylines",
+    "Write a cinematic screenplay scene with action and dialogue",
+    "Write natural, character-specific dialogue for a scene",
+    "Develop a detailed character profile and emotional arc",
+    "Check continuity, contradictions and unresolved story threads",
+    "Create a shot-by-shot visual direction and camera plan"
+  ];
+  const selectedScene=project.scenes?.find(s=>target==="scene-action:"+s.id||target==="scene-dialogue:"+s.id);
+  const context={title:project.title,format:project.format,genre:project.genre,tone:project.tone,synopsis:project.synopsis,seasons:project.seasons,characters:project.characters,locations:project.locations,scenes:project.scenes};
+  async function generate(){
+    setError("");setStatus("");setBusy(true);setResult("");
+    try{
+      if(!aiConfig?.endpoint||!aiConfig?.accessCode) throw new Error("Add your AI gateway URL and private access code in Settings first.");
+      const prompt=`You are CineForge's professional story editor, screenwriter and continuity supervisor. Help develop original, coherent, emotionally compelling screen stories. Respect the project's established canon. Do not silently overwrite existing facts. If information is missing, make clearly labeled creative assumptions. Return polished, directly usable prose without markdown fences.\n\nTASK: ${task}\n\nPROJECT CANON (JSON):\n${JSON.stringify(context)}\n\nADDITIONAL DIRECTION:\n${extra||"Use your best creative judgment while preserving the established tone and continuity."}`;
+      const response=await fetch(aiConfig.endpoint,{method:"POST",headers:{"Content-Type":"application/json","x-cineforge-access":aiConfig.accessCode},body:JSON.stringify({prompt,task})});
+      const data=await response.json().catch(()=>({}));
+      if(!response.ok) throw new Error(data.error||`AI gateway returned ${response.status}`);
+      if(!data.text) throw new Error("The AI gateway returned an empty response.");
+      setResult(data.text);setStatus("Draft generated. Review it before saving.");
+    }catch(e){setError(e.message||"Could not reach the AI service.");}
+    finally{setBusy(false);}
+  }
+  const targets=[
+    ["synopsis","Replace production synopsis"],
+    ...(project.seasons||[]).flatMap(s=>s.episodes.map(ep=>[`episode:${ep.id}`,`Episode summary — ${s.title}: ${ep.title}`])),
+    ...(project.scenes||[]).flatMap(s=>[[`scene-action:${s.id}`,`Scene action — ${s.title}`],[`scene-dialogue:${s.id}`,`Scene dialogue — ${s.title}`]]),
+    ...(project.characters||[]).map(ch=>[`character:${ch.id}`,`Character notes — ${ch.name}`])
+  ];
+  return <div className="ai-writer">
+    <div className="director-launch"><div><div className="eyebrow">CINEFORGE AI STORY DIRECTOR</div><h2>Write with your story's canon in context.</h2><p>The Director sends your current production bible to your configured AI gateway and returns an editable draft.</p><small>Review every result before applying it. AI output can invent details or make continuity mistakes.</small></div><WandSparkles size={30}/></div>
+    <div className="editor-panel">
+      <label className="field-label">What should the Director do?<select value={task} onChange={e=>setTask(e.target.value)}>{tasks.map(x=><option key={x}>{x}</option>)}</select></label>
+      <label className="field-label">Additional direction<textarea rows="4" value={extra} onChange={e=>setExtra(e.target.value)} placeholder="Specific beats, character dynamics, pacing, point of view, length, themes or constraints..."/></label>
+      <label className="field-label">Save the result to<select value={target} onChange={e=>setTarget(e.target.value)}>{targets.map(([v,label])=><option value={v} key={v}>{label}</option>)}</select></label>
+      <button className="primary-button" onClick={generate} disabled={busy||!aiConfig?.endpoint||!aiConfig?.accessCode}><WandSparkles size={16}/>{busy?"Writing…":"Generate draft"}</button>
+      {!aiConfig?.endpoint||!aiConfig?.accessCode?<p className="field-hint">Connect the gateway in Settings to enable AI writing.</p>:null}
+      {error&&<div className="ai-error">{error}</div>}
+      {status&&<div className="ai-status">{status}</div>}
+      {result&&<><label className="field-label">Generated draft<textarea className="ai-result" rows="18" value={result} onChange={e=>setResult(e.target.value)}/></label><div className="modal-actions"><button className="outline-button" onClick={()=>navigator.clipboard?.writeText(result)}>Copy draft</button><button className="primary-button" onClick={()=>{onApply(target,result);setStatus("Applied to your production draft. Select Save changes to keep it.");}}>Apply to production</button></div></>}
+    </div>
+  </div>;
+}
+\nfunction SettingsModal({onClose,onExport,onImport,backupBusy,aiConfig,onSaveAI}) {
+  return <div className="modal-backdrop" onMouseDown={e=>e.target===e.currentTarget&&onClose()}><div className="modal"><div className="modal-head"><div><div className="eyebrow">STUDIO PREFERENCES</div><h2>Settings</h2></div><button className="mini-icon" onClick={onClose}><X size={19}/></button></div><div className="settings-block"><ShieldCheck size={20}/><div><b>Local-first privacy</b><p>Your productions and imported media are saved in this browser on this device. They are not sent to a cloud service.</p></div></div><div className="settings-block"><Save size={20}/><div><b>Backup & restore</b><p>Export a backup file to keep a copy of your projects, episode plans, continuity notes and imported media. Restore it on this browser later.</p><div className="backup-actions"><button className="outline-button" onClick={onExport} disabled={backupBusy}><Save size={14}/> {backupBusy ? "Preparing…" : "Export backup"}</button><label className="outline-button backup-import">Import backup<input type="file" accept="application/json,.json" onChange={onImport}/></label></div></div></div><div className="settings-block ai-settings"><Sparkles size={20}/><div><b>AI Story Director connection</b><p>Connect a private server-side AI gateway. Your OpenAI API key belongs in the gateway secret settings, never in this app. The gateway address and access code are stored only in this browser.</p><label className="field-label">AI gateway URL<input value={aiConfig.endpoint} onChange={e=>setAiDraft(x=>({...x,endpoint:e.target.value}))} placeholder="https://your-worker.workers.dev"/></label><label className="field-label">Private access code<input type="password" value={aiConfig.accessCode} onChange={e=>setAiDraft(x=>({...x,accessCode:e.target.value}))} placeholder="Gateway access code"/></label><small className="field-hint">Saving these fields stores them on this device. Do not paste your OpenAI API key here.</small></div></div><div className="settings-block"><CircleHelp size={20}/><div><b>Early access build</b><p>Current tools include production management, episode planning, character and location notes, local media storage, and backup/restore.</p></div></div><div className="modal-actions"><button className="primary-button" onClick={onClose}>Done</button></div></div></div>;
 }
