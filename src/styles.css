@@ -56,3 +56,16 @@
 .director-notice{display:flex;gap:10px;align-items:flex-start;padding:12px;margin:16px 0;border:1px solid #665334;border-radius:7px;background:#201b16;color:#c5cbd2;font-size:10px;line-height:1.6}
 .director-notice svg{flex-shrink:0;color:var(--gold-soft)}
 @media(max-width:700px){.director-launch{align-items:flex-start;flex-direction:column}.director-grid{grid-template-columns:1fr}.director-launch .primary-button{width:100%;justify-content:center}}
+
+/* AI writing studio */
+.ai-writer{max-width:900px}
+.ai-writer .director-launch{margin-bottom:18px}
+.ai-writer .director-launch>svg{flex-shrink:0;color:var(--gold-soft)}
+.ai-writer .editor-panel{max-width:none}
+.ai-writer .primary-button:disabled{opacity:.45;cursor:not-allowed}
+.ai-result{min-height:320px;line-height:1.7;white-space:pre-wrap}
+.ai-error,.ai-status{padding:11px 13px;margin:12px 0;border-radius:6px;font-size:11px;line-height:1.5}
+.ai-error{border:1px solid #7d3434;background:#281719;color:#e1b7b7}
+.ai-status{border:1px solid #665334;background:#201b16;color:#d0b675}
+.ai-settings .field-label{margin-top:13px}
+.ai-settings .field-label input{max-width:100%}
