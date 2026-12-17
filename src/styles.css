@@ -4,3 +4,30 @@
 @media(max-width:900px){.sidebar{width:205px}.main{margin-left:205px;width:calc(100% - 205px)}.content{padding:30px 25px}.topbar{padding:0 25px}.production-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.welcome-row h1{font-size:42px}}
 @media(max-width:650px){.sidebar{display:none}.main{margin-left:0;width:100%}.topbar{height:58px;padding:0 16px}.mobile-brand{display:flex;align-items:center;gap:8px;font-size:11px;font-weight:700;letter-spacing:1.5px;color:#eadde3}.breadcrumb{display:none}.top-actions{gap:10px}.searchbox{width:min(37vw,160px);padding:7px}.searchbox input{font-size:9px}.icon-button{display:none}.content{padding:27px 17px 50px}.welcome-row,.page-heading,.editor-header{align-items:flex-start;flex-direction:column}.welcome-row{gap:20px}.welcome-row h1{font-size:42px}.page-heading h1,.editor-header h1{font-size:34px}.hero-panel{min-height:260px}.hero-copy{width:100%;padding:25px 23px}.hero-art{position:absolute;right:-45px;top:25px;opacity:.55}.hero-copy h2{font-size:29px}.hero-copy p{max-width:250px}.stat-grid{gap:8px}.stat-card{padding:12px 10px}.stat-top{font-size:8px}.stat-card strong{font-size:24px}.stat-card small{font-size:7px}.production-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.poster{height:130px}.poster b{font-size:16px}.card-details{padding:10px}.card-title{font-size:13px}.card-meta{font-size:7px;flex-wrap:wrap}.card-footer{font-size:7px}.page-heading .primary-button{align-self:stretch}.workshop-grid{grid-template-columns:1fr}.workshop-card{min-height:175px}.tabs{gap:17px;overflow-x:auto}.tabs button{white-space:nowrap}.editor-header{gap:16px}.header-buttons{width:100%}.header-buttons button{flex:1}.editor-panel,.season-panel{padding:15px}.episode-row{gap:7px;flex-wrap:wrap}.episode-fields{width:calc(100% - 38px);flex:auto}.episode-row select{margin-left:32px;max-width:none;flex:1}.entity-row{grid-template-columns:1fr auto}.entity-row textarea{grid-column:1/-1;grid-row:2}.media-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.media-card img,.media-card video,.media-placeholder{height:115px}.toast{left:15px;right:15px;bottom:15px;justify-content:center}.section-heading h2{font-size:20px}}
 .backup-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.backup-actions .outline-button{font-size:9px;padding:9px 11px}.backup-import{position:relative;overflow:hidden;cursor:pointer}.backup-import input{position:absolute;inset:0;opacity:0;cursor:pointer}.backup-actions button:disabled{opacity:.55;cursor:wait}
+
+/* Antique-gold detailing: restrained highlights over the black, oxblood and silver base. */
+:root{--gold:#b99a58;--gold-soft:#d0b675;--gold-dim:#78613a}
+.brand-mark{border-color:#78613a;color:var(--gold-soft);background:linear-gradient(145deg,#2b2115,#171315)}
+.side-label,.eyebrow{color:#b99a58}
+.nav-item.active{box-shadow:inset 2px 0 var(--gold)}
+.primary-button{border-color:#927342;box-shadow:0 5px 18px #8b6a3020}
+.primary-button:hover{border-color:var(--gold-soft)}
+.outline-button:hover{border-color:#78613a}
+.welcome-row h1 em,.text-button,.quiet-button,.add-episode{color:var(--gold-soft)}
+.hero-panel{border-color:#665334;background:radial-gradient(ellipse at 75% 40%,#302219 0%,#211719 35%,#1a1219 72%)}
+.hero-art .art-ring{border-color:#b99a5840}
+.hero-art .ring-two{border-color:#b99a5833}
+.art-center{border-color:#b99a5880;color:var(--gold-soft);box-shadow:0 0 60px #b99a5820}
+.stat-top svg,.panel-title,.save-reminder svg,.workshop-icon,.settings-block,.toast svg{color:var(--gold-soft)}
+.production-card:hover{border-color:#78613a}
+.poster{background:radial-gradient(ellipse at 50% 30%,#38291d,#211719 53%,#171516)}
+.poster:before{border-color:#b99a5830}
+.poster-glow{background:#b99a5820}
+.poster svg,.poster span,.poster small,.poster .poster-label{color:var(--gold-soft)}
+.tabs button.selected{border-color:var(--gold);color:var(--gold-soft)}
+.episode-number{color:var(--gold-soft)}
+.workshop-icon{border-color:#665334;background:#241e17}
+.coming-tag{color:var(--gold-soft);border-color:#665334}
+.empty-icon{border-color:#665334;color:var(--gold-soft)}
+.modal{border-color:#665334}
+.toast{border-color:#665334}
