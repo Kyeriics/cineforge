@@ -26,3 +26,11 @@ export async function saveMedia(item) {
 export async function deleteMedia(id) {
   return (await dbPromise).delete("media", id);
 }
+
+export async function getSetting(key) {
+  const item = await (await dbPromise).get("settings", key);
+  return item?.value ?? null;
+}
+export async function saveSetting(key, value) {
+  return (await dbPromise).put("settings", { key, value });
+}
