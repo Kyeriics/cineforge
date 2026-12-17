@@ -364,7 +364,7 @@ function DirectorModal({onClose,onCreate}) {
     </form>
   </div></div>;
 }
-\n
+
 function AIWriter({project,aiConfig,onApply}) {
   const [task,setTask]=useState("Develop the story premise into a compelling narrative");
   const [extra,setExtra]=useState("");
