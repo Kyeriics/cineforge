@@ -56,6 +56,41 @@ export default function App() {
     setTimeout(() => setToast(""), 2600);
   }
 
+  async function createDirectorProject(data) {
+    const isSeries = data.format === "Series";
+    const seasonTotal = isSeries ? Number(data.seasons) : 1;
+    const episodeTotal = isSeries ? Number(data.episodes) : 1;
+    const cast = data.characters.split("\\n").map(x=>x.trim()).filter(Boolean);
+    const places = data.locations.split("\\n").map(x=>x.trim()).filter(Boolean);
+    const beats = [
+      { title: "Opening image", purpose: "Establish the world, tone and central character.", action: `Introduce the world of ${data.title}. Show the central character in a moment that reveals the story's atmosphere and their current situation.` },
+      { title: "Inciting discovery", purpose: "Disrupt the ordinary world and create a question the audience needs answered.", action: `A discovery, encounter or event connected to this premise changes the direction of the story: ${data.premise}` },
+      { title: "Turning point", purpose: "End on a decision, revelation or complication that propels the next chapter.", action: "Raise the stakes and leave the audience with a compelling reason to continue." }
+    ];
+    const seasons = Array.from({length:seasonTotal},(_,si)=>({id:uid(),title:`Season ${si+1}`,episodes:Array.from({length:episodeTotal},(_,ei)=>({
+      id:uid(),title: isSeries ? (episodeTotal===1 ? "The Beginning" : ["The Beginning","The First Secret","A Dangerous Choice","The Turning Point","The Truth Emerges","The Cost of Silence","Into the Dark","No Way Back","The Reckoning","Aftermath"][ei%10]) : data.format==="Feature film" ? "Feature Film" : "Short Film",
+      description: `Chapter ${ei+1} of ${data.title}. ${data.premise} Story movement: ${["Establish the characters and the central conflict.","Complicate the conflict and reveal new information.","Force a consequential choice and deliver a turning point.","Bring the central threads together and set up the next chapter."][ei%4]} Tone: ${data.tone}.`,
+      status:"Outline",arc: `Episode arc: move the central conflict forward while revealing character and world details.`,cliffhanger: ei<episodeTotal-1 ? "End with a new question, reveal or complication that leads into the next episode." : "Deliver a satisfying emotional payoff while leaving room for future stories."
+    }))}));
+    const scenes = seasons.flatMap(season=>season.episodes.flatMap((ep,ei)=>beats.map((beat,bi)=>({
+      id:uid(),title:beat.title,episode:ep.id,location:places[0]||"",characters:cast.slice(0,2),purpose:beat.purpose,
+      action:beat.action,dialogue:"",visualPrompt:`Cinematic ${data.genre.toLowerCase()} scene, ${data.tone.toLowerCase()} atmosphere. Maintain consistent character appearance and setting. Premise context: ${data.premise}`,
+      duration:"1–3 min",status:"Outline"
+    }))));
+    const project = {
+      id:uid(),title:data.title.trim(),genre:data.genre,status:"In development",synopsis:data.premise,
+      format:data.format,tone:data.tone,seasons,characters:cast.map(name=>({id:uid(),name,details:"Add appearance, personality, voice, history and continuity details."})),
+      locations:places.map(name=>({id:uid(),name,details:"Add visual description, atmosphere, layout and recurring details."})),
+      scenes,directorBrief:{format:data.format,tone:data.tone,premise:data.premise,protagonist:data.protagonist,createdLocally:true},
+      updatedAt:Date.now()
+    };
+    await persist(project);
+    setPage("project");
+    setModal("");
+    setToast("Director blueprint created. Review and refine your outline.");
+    setTimeout(()=>setToast(""),3500);
+  }
+
   async function createProject(data) {
     const project = {
       id: uid(), title: data.title.trim(), genre: data.genre, status: "In development",
@@ -154,12 +189,12 @@ export default function App() {
         {page === "overview" && <Overview projects={projects} media={media} onNew={() => setModal("new")} onOpen={(id) => { setActiveId(id); setPage("project"); }} onPage={setPage}/>}
         {page === "productions" && <Productions projects={filtered} onNew={() => setModal("new")} onOpen={(id) => { setActiveId(id); setPage("project"); }} onDelete={removeProject}/>}
         {page === "project" && (active ? <ProjectEditor project={active} onSave={persist} onBack={() => setPage("productions")} onDelete={() => removeProject(active.id)}/> : <EmptyState title="Choose a production" body="Select a production from your library or create a new one." action="Create production" onAction={() => setModal("new")}/>)}
-        {page === "workshop" && <Workshop projects={projects} onCreate={() => setModal("new")} onOpen={(id) => { setActiveId(id); setPage("project"); }}/>}
+        {page === "workshop" && <Workshop projects={projects} onCreate={() => setModal("new")} onCreateDirector={() => setModal("director")} onOpen={(id) => { setActiveId(id); setPage("project"); }}/>}
         {page === "library" && <MediaLibrary media={media} onImport={importMedia} onDelete={async id => { await deleteMedia(id); setMedia(await getMedia()); }}/>}
       </div>
     </main>
 
-    {modal === "new" && <NewProjectModal onClose={() => setModal("")} onCreate={createProject}/>}
+    {modal === "new" && <NewProjectModal onClose={() => setModal("")} onCreate={createProject}/>}\n    {modal === "director" && <DirectorModal onClose={() => setModal("")} onCreate={createDirectorProject}/>}
     {showSettings && <SettingsModal onClose={() => setShowSettings(false)} onExport={exportBackup} onImport={importBackup} backupBusy={backupBusy}/> }
     {toast && <div className="toast"><ShieldCheck size={16}/>{toast}</div>}
   </div>;
@@ -267,9 +302,9 @@ function EntityEditor({title,subtitle,items,onChange,namePlaceholder,detailPlace
     <button className="outline-button" onClick={()=>onChange([...items,{id:uid(),name:"",details:""}])}><Plus size={15}/> Add {title.toLowerCase().includes("character")?"character":"location"}</button>
   </div>;
 }
-function Workshop({projects,onCreate,onOpen}) {
+function Workshop({projects,onCreate,onOpen,onCreateDirector}) {
   return <div className="page-wrap"><div className="page-heading"><div><div className="eyebrow">IDEA TO SCREEN</div><h1>Story workshop</h1><p className="subheading">Build the foundation of a story before turning it into scenes and episodes.</p></div><button className="primary-button" onClick={onCreate}><Plus size={17}/> Start a story</button></div>
-    <div className="workshop-grid">
+    <div className="director-launch"><div><div className="eyebrow">YOUR AI DIRECTOR WORKFLOW</div><h2>Start with an idea. Build a production plan.</h2><p>Turn your premise into a structured starting blueprint with seasons, episodes, scene beats and continuity notes.</p><small>Blueprint generation currently runs locally. Live AI writing and generation will require a secure provider connection.</small></div><button className="primary-button" onClick={()=>onCreateDirector()}><WandSparkles size={16}/> Open Story Director</button></div>\n    <div className="workshop-grid">
       <div className="workshop-card featured"><div className="workshop-icon"><WandSparkles size={21}/></div><div className="eyebrow">STORY DEVELOPMENT</div><h2>Build your story world</h2><p>Capture the premise, genre, characters, locations and the rules that keep your fictional world consistent.</p><span className="coming-tag">FOUNDATION AVAILABLE</span></div>
       <div className="workshop-card"><div className="workshop-icon"><Layers3 size={21}/></div><div className="eyebrow">EPISODIC STRUCTURE</div><h2>Plan seasons & episodes</h2><p>Break a larger narrative into seasons, episode summaries, arcs and cliffhangers.</p><span className="coming-tag">BASIC TOOLS AVAILABLE</span></div>
       <div className="workshop-card"><div className="workshop-icon"><Video size={21}/></div><div className="eyebrow">SCENE PRODUCTION</div><h2>Prepare scenes for video</h2><p>Scene breakdowns, dialogue drafting, shot lists and generation prompts are planned for the next build stage.</p><span className="coming-tag muted">NEXT BUILD STAGE</span></div>
@@ -293,6 +328,30 @@ function NewProjectModal({onClose,onCreate}) {
     <form onSubmit={e=>{e.preventDefault();if(title.trim())onCreate({title,genre,synopsis});}}><label className="field-label">Production title<input autoFocus required value={title} onChange={e=>setTitle(e.target.value)} placeholder="Give your story a name"/></label><label className="field-label">Primary genre<select value={genre} onChange={e=>setGenre(e.target.value)}>{["Drama","Fantasy","Horror","Psychological horror","Thriller","Romance","Science fiction","Mystery","Action","Comedy","Other"].map(x=><option key={x}>{x}</option>)}</select></label><label className="field-label">Short synopsis<textarea rows="3" value={synopsis} onChange={e=>setSynopsis(e.target.value)} placeholder="A few sentences about the story..."/></label><div className="modal-actions"><button type="button" className="outline-button" onClick={onClose}>Cancel</button><button className="primary-button" type="submit"><Plus size={16}/> Create production</button></div></form>
   </div></div>;
 }
-function SettingsModal({onClose,onExport,onImport,backupBusy}) {
+
+function DirectorModal({onClose,onCreate}) {
+  const [form,setForm]=useState({title:"",format:"Series",genre:"Fantasy",tone:"Dark and cinematic",premise:"",protagonist:"",characters:"",locations:"",seasons:1,episodes:6});
+  const set=(key,value)=>setForm(f=>({...f,[key]:value}));
+  return <div className="modal-backdrop" onMouseDown={e=>e.target===e.currentTarget&&onClose()}><div className="modal director-modal">
+    <div className="modal-head"><div><div className="eyebrow">CINEFORGE STORY DIRECTOR</div><h2>Build your production blueprint</h2></div><button className="mini-icon" onClick={onClose}><X size={19}/></button></div>
+    <p className="modal-copy">Give the Director the foundation. It will prepare an editable production structure you can develop further.</p>
+    <form onSubmit={e=>{e.preventDefault();if(form.title.trim()&&form.premise.trim())onCreate(form);}}>
+      <div className="director-grid">
+        <label className="field-label">Production title<input required value={form.title} onChange={e=>set("title",e.target.value)} placeholder="Your story title"/></label>
+        <label className="field-label">Format<select value={form.format} onChange={e=>set("format",e.target.value)}>{["Series","Feature film","Short film"].map(x=><option key={x}>{x}</option>)}</select></label>
+        <label className="field-label">Genre<select value={form.genre} onChange={e=>set("genre",e.target.value)}>{["Fantasy","Gothic horror","Horror","Psychological thriller","Thriller","Romance","Dark romance","Science fiction","Mystery","Action","Drama","Comedy"].map(x=><option key={x}>{x}</option>)}</select></label>
+        <label className="field-label">Tone<select value={form.tone} onChange={e=>set("tone",e.target.value)}>{["Dark and cinematic","Grounded and realistic","Atmospheric and suspenseful","Emotional and intimate","Fast-paced and action-driven","Light and humorous","Epic and fantastical"].map(x=><option key={x}>{x}</option>)}</select></label>
+        {form.format==="Series"&&<><label className="field-label">Seasons<input type="number" min="1" max="8" value={form.seasons} onChange={e=>set("seasons",Math.max(1,Math.min(8,Number(e.target.value)||1)))}/></label><label className="field-label">Episodes per season<input type="number" min="1" max="20" value={form.episodes} onChange={e=>set("episodes",Math.max(1,Math.min(20,Number(e.target.value)||1)))}/></label></>}
+      </div>
+      <label className="field-label">Story premise<textarea required rows="4" value={form.premise} onChange={e=>set("premise",e.target.value)} placeholder="Describe the story, central conflict, world and what makes it compelling..."/></label>
+      <label className="field-label">Main character / protagonist<input value={form.protagonist} onChange={e=>set("protagonist",e.target.value)} placeholder="Name and a brief description"/></label>
+      <label className="field-label">Other characters <small className="field-hint">One name per line. You can expand each character later.</small><textarea rows="3" value={form.characters} onChange={e=>set("characters",e.target.value)} placeholder={"Seraphina\nMorgana"}/></label>
+      <label className="field-label">Key locations <small className="field-hint">One location per line.</small><textarea rows="2" value={form.locations} onChange={e=>set("locations",e.target.value)} placeholder={"The old city\nThe manor"}/></label>
+      <div className="director-notice"><ShieldCheck size={16}/><span>This first blueprint builder works locally and does not send your story to an AI service. It creates an editable outline scaffold; live AI story writing will be added after a secure provider is chosen.</span></div>
+      <div className="modal-actions"><button type="button" className="outline-button" onClick={onClose}>Cancel</button><button type="submit" className="primary-button"><WandSparkles size={16}/> Create blueprint</button></div>
+    </form>
+  </div></div>;
+}
+\nfunction SettingsModal({onClose,onExport,onImport,backupBusy}) {
   return <div className="modal-backdrop" onMouseDown={e=>e.target===e.currentTarget&&onClose()}><div className="modal"><div className="modal-head"><div><div className="eyebrow">STUDIO PREFERENCES</div><h2>Settings</h2></div><button className="mini-icon" onClick={onClose}><X size={19}/></button></div><div className="settings-block"><ShieldCheck size={20}/><div><b>Local-first privacy</b><p>Your productions and imported media are saved in this browser on this device. They are not sent to a cloud service.</p></div></div><div className="settings-block"><Save size={20}/><div><b>Backup & restore</b><p>Export a backup file to keep a copy of your projects, episode plans, continuity notes and imported media. Restore it on this browser later.</p><div className="backup-actions"><button className="outline-button" onClick={onExport} disabled={backupBusy}><Save size={14}/> {backupBusy ? "Preparing…" : "Export backup"}</button><label className="outline-button backup-import">Import backup<input type="file" accept="application/json,.json" onChange={onImport}/></label></div></div></div><div className="settings-block"><Sparkles size={20}/><div><b>AI provider</b><p>No generation provider is connected yet. Video generation will require a compatible service and may involve usage fees and provider-specific content rules.</p></div></div><div className="settings-block"><CircleHelp size={20}/><div><b>Early access build</b><p>Current tools include production management, episode planning, character and location notes, local media storage, and backup/restore.</p></div></div><div className="modal-actions"><button className="primary-button" onClick={onClose}>Done</button></div></div></div>;
 }
