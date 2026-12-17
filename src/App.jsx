@@ -213,7 +213,7 @@ function ProjectEditor({project,onSave,onBack,onDelete}) {
   function editSeason(id,key,value) { update("seasons",draft.seasons.map(s=>s.id===id?{...s,[key]:value}:s)); }
   function editEpisode(seasonId,episodeId,key,value) { update("seasons",draft.seasons.map(s=>s.id===seasonId?{...s,episodes:s.episodes.map(e=>e.id===episodeId?{...e,[key]:value}:e)}:s)); }
   function removeEpisode(seasonId,episodeId) { update("seasons",draft.seasons.map(s=>s.id===seasonId?{...s,episodes:s.episodes.filter(e=>e.id!==episodeId)}:s)); }
-  const tabs = [["overview","Overview"],["episodes","Seasons & episodes"],["characters","Characters"],["locations","Locations"]];
+  const tabs = [["overview","Overview"],["episodes","Seasons & episodes"],["scenes","Scenes & scripts"],["characters","Characters"],["locations","Locations"]];
   return <div className="page-wrap editor-wrap">
     <button className="back-link" onClick={onBack}><ArrowLeft size={15}/> All productions</button>
     <div className="editor-header"><div><div className="eyebrow">PRODUCTION WORKSPACE</div><h1>{draft.title}</h1><p className="subheading">{draft.genre} · {seasonCount} seasons · {episodeCount} episodes</p></div><div className="header-buttons"><button className="outline-button" onClick={onDelete}><Trash2 size={15}/> Delete</button><button className="primary-button" onClick={()=>onSave(draft)}><Save size={16}/> Save changes</button></div></div>
@@ -230,11 +230,37 @@ function ProjectEditor({project,onSave,onBack,onDelete}) {
         <button className="add-episode" onClick={()=>addEpisode(season.id)}><Plus size={15}/> Add episode</button>
       </div>)}
     </div>}
+    {tab==="scenes" && <SceneEditor scenes={draft.scenes||[]} seasons={draft.seasons} characters={draft.characters||[]} locations={draft.locations||[]} onChange={v=>update("scenes",v)}/>}
     {tab==="characters" && <EntityEditor title="Character bible" subtitle="Keep recurring characters consistent across every episode." items={draft.characters||[]} onChange={v=>update("characters",v)} namePlaceholder="Character name" detailPlaceholder="Appearance, personality, history, voice, relationships and continuity notes..."/>}
     {tab==="locations" && <EntityEditor title="Location bible" subtitle="Track the places your stories return to." items={draft.locations||[]} onChange={v=>update("locations",v)} namePlaceholder="Location name" detailPlaceholder="Visual description, atmosphere, layout, recurring details and continuity notes..."/>}
     <div className="save-reminder"><ShieldCheck size={16}/> Changes are saved to this browser when you select Save changes.</div>
   </div>;
 }
+
+function SceneEditor({scenes,seasons,characters,locations,onChange}) {
+  const addScene = () => onChange([...scenes,{id:uid(),title:`Scene ${scenes.length+1}`,episode:"",location:"",characters:[],purpose:"",action:"",dialogue:"",visualPrompt:"",duration:"",status:"Outline"}]);
+  const updateScene = (id,key,value) => onChange(scenes.map(s=>s.id===id?{...s,[key]:value}:s));
+  const removeScene = id => onChange(scenes.filter(s=>s.id!==id));
+  return <div className="scene-workspace">
+    <div className="section-heading"><div><div className="eyebrow">FROM SCRIPT TO SCREEN</div><h2>Scenes & scripts</h2><p className="subheading">Build scenes with dialogue, action, continuity references and visual direction.</p></div><button className="outline-button" onClick={addScene}><Plus size={15}/> Add scene</button></div>
+    {scenes.length===0 ? <EmptyState title="Your screenplay starts here" body="Add your first scene. You can connect it to an episode, assign characters and a location, then write the action and dialogue." action="Add first scene" onAction={addScene}/> :
+      scenes.map((scene,index)=><section className="scene-card" key={scene.id}>
+        <div className="scene-card-head"><div><span className="scene-number">SCENE {String(index+1).padStart(2,"0")}</span><h3>{scene.title||"Untitled scene"}</h3></div><div className="scene-head-actions"><select aria-label="Scene status" value={scene.status||"Outline"} onChange={e=>updateScene(scene.id,"status",e.target.value)}><option>Outline</option><option>Scripted</option><option>Ready to shoot</option><option>Generated</option><option>Edited</option></select><button className="mini-icon" title="Delete scene" onClick={()=>removeScene(scene.id)}><Trash2 size={15}/></button></div></div>
+        <div className="scene-fields">
+          <label className="field-label">Scene title<input value={scene.title||""} onChange={e=>updateScene(scene.id,"title",e.target.value)} placeholder="e.g. The arrival"/></label>
+          <label className="field-label">Episode<select value={scene.episode||""} onChange={e=>updateScene(scene.id,"episode",e.target.value)}><option value="">Not assigned</option>{seasons.flatMap((s,si)=>s.episodes.map((ep,ei)=><option key={ep.id} value={ep.id}>{s.title} · {ep.title||`Episode ${ei+1}`}</option>))}</select></label>
+          <label className="field-label">Location<select value={scene.location||""} onChange={e=>updateScene(scene.id,"location",e.target.value)}><option value="">Choose later</option>{locations.map(l=><option key={l.id} value={l.id}>{l.name||"Unnamed location"}</option>)}</select></label>
+          <label className="field-label">Estimated duration<input value={scene.duration||""} onChange={e=>updateScene(scene.id,"duration",e.target.value)} placeholder="e.g. 2 min 30 sec"/></label>
+        </div>
+        <label className="field-label">Characters in this scene<select multiple value={scene.characters||[]} onChange={e=>updateScene(scene.id,"characters",Array.from(e.target.selectedOptions,o=>o.value))}>{characters.map(ch=><option key={ch.id} value={ch.id}>{ch.name||"Unnamed character"}</option>)}</select><small className="field-hint">Hold Ctrl on Windows or Command on Mac to select more than one.</small></label>
+        <label className="field-label">Scene purpose<textarea rows="2" value={scene.purpose||""} onChange={e=>updateScene(scene.id,"purpose",e.target.value)} placeholder="What changes in the story during this scene?"/></label>
+        <label className="field-label">Action & direction<textarea rows="4" value={scene.action||""} onChange={e=>updateScene(scene.id,"action",e.target.value)} placeholder="Describe what happens, character movement, atmosphere and important visual beats..."/></label>
+        <label className="field-label">Dialogue<textarea rows="5" value={scene.dialogue||""} onChange={e=>updateScene(scene.id,"dialogue",e.target.value)} placeholder="CHARACTER: Dialogue goes here..."/></label>
+        <label className="field-label">Visual / video generation prompt<textarea rows="3" value={scene.visualPrompt||""} onChange={e=>updateScene(scene.id,"visualPrompt",e.target.value)} placeholder="Camera framing, lens, lighting, movement, visual style, character appearance and continuity details..."/></label>
+      </section>)}
+  </div>;
+}
+
 function EntityEditor({title,subtitle,items,onChange,namePlaceholder,detailPlaceholder}) {
   return <div className="editor-panel"><div className="panel-title"><div><div className="eyebrow">CONTINUITY GUIDE</div><h2>{title}</h2><p className="subheading">{subtitle}</p></div><BookOpen size={20}/></div>
     {items.map(item=><div className="entity-row" key={item.id}><input value={item.name} onChange={e=>onChange(items.map(x=>x.id===item.id?{...x,name:e.target.value}:x))}/><textarea rows="3" value={item.details} onChange={e=>onChange(items.map(x=>x.id===item.id?{...x,details:e.target.value}:x))} placeholder={detailPlaceholder}/><button className="mini-icon" onClick={()=>onChange(items.filter(x=>x.id!==item.id))}><Trash2 size={15}/></button></div>)}
