@@ -60,7 +60,7 @@ export default function App() {
     const isSeries = data.format === "Series";
     const seasonTotal = isSeries ? Number(data.seasons) : 1;
     const episodeTotal = isSeries ? Number(data.episodes) : 1;
-    const cast = data.characters.split("\\n").map(x=>x.trim()).filter(Boolean);
+    const cast = [data.protagonist.trim(),...data.characters.split("\\n").map(x=>x.trim()).filter(Boolean)].filter(Boolean).filter((x,i,a)=>a.indexOf(x)===i);
     const places = data.locations.split("\\n").map(x=>x.trim()).filter(Boolean);
     const beats = [
       { title: "Opening image", purpose: "Establish the world, tone and central character.", action: `Introduce the world of ${data.title}. Show the central character in a moment that reveals the story's atmosphere and their current situation.` },
