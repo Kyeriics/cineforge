@@ -396,7 +396,7 @@ function AIWriter({project,aiConfig,onApply,onSaveMemory}) {
     try{
       if(!aiConfig?.endpoint||!aiConfig?.accessCode) throw new Error("Add your AI gateway URL and private access code in Settings first.");
       const prompt=`You are CineForge's professional story editor, screenwriter and continuity supervisor. Help develop original, coherent, emotionally compelling screen stories. Respect the project's established canon. Do not silently overwrite existing facts. If information is missing, make clearly labeled creative assumptions. Return polished, directly usable prose without markdown fences. Complete the requested sections and finish with a complete sentence. Prioritize a complete, usable answer over unnecessary explanation.\n\nTASK: ${task}\n\nPROJECT CANON (JSON):\n${JSON.stringify(context)}\n\nSAVED PROJECT CONTINUITY NOTES:\n${project.aiMemory||"No additional saved continuity notes yet."}\n\nADDITIONAL DIRECTION:\n${extra||"Use your best creative judgment while preserving the established tone and continuity."}`;
-      const maxTokens={short:700,standard:1600,long:3200}[length];
+      const maxTokens={short:1000,standard:2400,long:4800}[length];
       setStatus("Writing with "+model+"… This may take several minutes.");
       const response=await fetch(aiConfig.endpoint,{method:"POST",headers:{"Content-Type":"application/json","x-cineforge-access":aiConfig.accessCode},body:JSON.stringify({prompt,task,model,maxTokens}),signal:controller.signal});
       const data=await response.json().catch(()=>({}));
