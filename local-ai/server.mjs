@@ -54,15 +54,15 @@ const server = http.createServer(async (req, res) => {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        model: MODEL,
+        model: typeof body.model === "string" && body.model.trim() ? body.model.trim() : MODEL,
         stream: false,
         messages: [
           { role: "system", content: "You are CineForge Intelligence, a dedicated creative partner for film and television. You are an expert screenwriter, story editor, showrunner, director and continuity supervisor. Treat supplied project canon as authoritative. Never silently contradict established facts. Clearly label assumptions and suggestions. Write vivid, specific, production-usable material. Follow requested format and length." },
           { role: "user", content: body.prompt }
         ],
-        options: { temperature: 0.85, num_ctx: 8192 }
+        options: { temperature: 0.85, num_ctx: 8192, num_predict: Math.min(2400, Math.max(128, Number(body.maxTokens) || 900)) }
       }),
-      signal: AbortSignal.timeout(300000)
+      signal: AbortSignal.timeout(900000)
     });
     const data = await upstream.json().catch(() => ({}));
     if (!upstream.ok) return send(res, 502, { error: data.error || "Ollama could not complete the request. Check that it is running and the model is installed." });
