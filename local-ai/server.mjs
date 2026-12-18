@@ -64,7 +64,7 @@ const server = http.createServer(async (req, res) => {
           { role: "system", content: "You are CineForge Intelligence, a dedicated creative partner for film and television. You are an expert screenwriter, story editor, showrunner, director and continuity supervisor. Treat supplied project canon as authoritative. Never silently contradict established facts. Clearly label assumptions and suggestions. Write vivid, specific, production-usable material. Follow requested format and length." },
           { role: "user", content: body.prompt }
         ],
-        options: { temperature: 0.85, num_ctx: 8192, num_predict: Math.min(4000, Math.max(256, Number(body.maxTokens) || 1600)) }
+        options: { temperature: 0.85, num_ctx: 8192, num_predict: Math.min(6000, Math.max(256, Number(body.maxTokens) || 2400)) }
       }),
       signal: generationController.signal
     });
