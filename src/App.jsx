@@ -376,6 +376,7 @@ function AIWriter({project,aiConfig,onApply,onSaveMemory}) {
   const [model,setModel]=useState("qwen3.8:27b");
   const [length,setLength]=useState("standard");
   const [elapsed,setElapsed]=useState(0);
+  const abortRef=React.useRef(null);
   useEffect(()=>{if(!busy)return;const started=Date.now();const timer=setInterval(()=>setElapsed(Math.floor((Date.now()-started)/1000)),1000);return()=>clearInterval(timer);},[busy]);
   const tasks=[
     "Develop the story premise into a compelling narrative",
@@ -391,18 +392,19 @@ function AIWriter({project,aiConfig,onApply,onSaveMemory}) {
   const context={title:project.title,format:project.format,genre:project.genre,tone:project.tone,synopsis:project.synopsis,seasons:project.seasons,characters:project.characters,locations:project.locations,scenes:project.scenes};
   async function generate(){
     setError("");setStatus("Preparing your project context…");setBusy(true);setResult("");setElapsed(0);
+    const controller=new AbortController();abortRef.current=controller;
     try{
       if(!aiConfig?.endpoint||!aiConfig?.accessCode) throw new Error("Add your AI gateway URL and private access code in Settings first.");
       const prompt=`You are CineForge's professional story editor, screenwriter and continuity supervisor. Help develop original, coherent, emotionally compelling screen stories. Respect the project's established canon. Do not silently overwrite existing facts. If information is missing, make clearly labeled creative assumptions. Return polished, directly usable prose without markdown fences.\n\nTASK: ${task}\n\nPROJECT CANON (JSON):\n${JSON.stringify(context)}\n\nSAVED PROJECT CONTINUITY NOTES:\n${project.aiMemory||"No additional saved continuity notes yet."}\n\nADDITIONAL DIRECTION:\n${extra||"Use your best creative judgment while preserving the established tone and continuity."}`;
       const maxTokens={short:350,standard:900,long:1800}[length];
       setStatus("Writing with "+model+"… This may take several minutes.");
-      const response=await fetch(aiConfig.endpoint,{method:"POST",headers:{"Content-Type":"application/json","x-cineforge-access":aiConfig.accessCode},body:JSON.stringify({prompt,task,model,maxTokens})});
+      const response=await fetch(aiConfig.endpoint,{method:"POST",headers:{"Content-Type":"application/json","x-cineforge-access":aiConfig.accessCode},body:JSON.stringify({prompt,task,model,maxTokens}),signal:controller.signal});
       const data=await response.json().catch(()=>({}));
       if(!response.ok) throw new Error(data.error||`AI gateway returned ${response.status}`);
       if(!data.text) throw new Error("The AI gateway returned an empty response.");
       setResult(data.text);setStatus("Draft generated with "+(data.model||model)+". Review it before saving.");
-    }catch(e){setError(e.message||"Could not reach the AI service.");}
-    finally{setBusy(false);}
+    }catch(e){if(e.name==="AbortError"){setStatus("Generation stopped.");}else{setError(e.message||"Could not reach the AI service.");}}
+    finally{abortRef.current=null;setBusy(false);}
   }
   const targets=[
     ["synopsis","Replace production synopsis"],
@@ -413,13 +415,13 @@ function AIWriter({project,aiConfig,onApply,onSaveMemory}) {
   return <div className="ai-writer">
     <div className="director-launch"><div><div className="eyebrow">CINEFORGE AI STORY DIRECTOR</div><h2>Write with your story's canon in context.</h2><p>The Director sends your current production bible to your connected AI and returns an editable draft. With the local bridge, the model runs on your Windows PC.</p><small>Review every result before applying it. AI output can invent details or make continuity mistakes.</small></div><WandSparkles size={30}/></div>
     <div className="editor-panel">
-      <div className="ai-control-grid"><label className="field-label">AI model<select value={model} onChange={e=>setModel(e.target.value)}><option value="qwen3.8:27b">Qwen 27B (installed)</option><option value="qwen3:8b">Qwen 8B (install in Ollama first)</option></select></label><label className="field-label">Draft length<select value={length} onChange={e=>setLength(e.target.value)}><option value="short">Short</option><option value="standard">Standard</option><option value="long">Long</option></select></label></div>
+      <div className="ai-control-grid"><label className="field-label">AI model<select value={model} onChange={e=>setModel(e.target.value)}><option value="qwen3.8:27b">Qwen 27B (installed)</option><option value="qwen3:8b">Qwen 8B (installed)</option></select></label><label className="field-label">Draft length<select value={length} onChange={e=>setLength(e.target.value)}><option value="short">Short</option><option value="standard">Standard</option><option value="long">Long</option></select></label></div>
       <label className="field-label">What should the Director do?<select value={task} onChange={e=>setTask(e.target.value)}>{tasks.map(x=><option key={x}>{x}</option>)}</select></label>
       <label className="field-label">Saved project continuity notes<textarea rows="4" value={project.aiMemory||""} onChange={e=>onSaveMemory(e.target.value)} placeholder="Character secrets, relationship history, timeline rules, worldbuilding and decisions the AI must preserve…"/></label>
       <small className="field-hint">These notes are saved with the production when you select Save changes and included in every AI request.</small>
       <label className="field-label">Additional direction<textarea rows="4" value={extra} onChange={e=>setExtra(e.target.value)} placeholder="Specific beats, character dynamics, pacing, point of view, length, themes or constraints..."/></label>
       <label className="field-label">Save the result to<select value={target} onChange={e=>setTarget(e.target.value)}>{targets.map(([v,label])=><option value={v} key={v}>{label}</option>)}</select></label>
-      <button className="primary-button" onClick={generate} disabled={busy||!aiConfig?.endpoint||!aiConfig?.accessCode}><WandSparkles size={16}/>{busy?"Writing…":"Generate draft"}</button>
+      <div className="ai-generation-actions"><button className="primary-button" onClick={generate} disabled={busy||!aiConfig?.endpoint||!aiConfig?.accessCode}><WandSparkles size={16}/>{busy?"Writing…":"Generate draft"}</button>{busy?<button className="outline-button" onClick={()=>abortRef.current?.abort()}>Stop generation</button>:null}</div>
       {!aiConfig?.endpoint||!aiConfig?.accessCode?<p className="field-hint">Connect the gateway in Settings to enable AI writing.</p>:null}
       {error&&<div className="ai-error">{error}</div>}
       {status&&<div className="ai-status">{status}{busy?" · "+Math.floor(elapsed/60)+"m "+(elapsed%60)+"s elapsed":""}</div>}
