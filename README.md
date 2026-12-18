@@ -32,3 +32,21 @@ AI writing uses an optional Cloudflare Worker gateway. See `worker/README.md` fo
 - Browser storage can be cleared by the browser or operating system; backups are essential.
 - Local browser data does not automatically sync between iPhone and PC.
 - The PWA install experience and offline caching should be tested on the final HTTPS deployment.
+
+
+## CineForge Intelligence — local AI (Windows)
+
+CineForge can connect to a local Ollama model without an AI API subscription.
+
+1. Install Node.js 20 or newer and Ollama for Windows.
+2. Download a model in PowerShell if you have not already: `ollama run qwen3:8b`.
+3. In a second PowerShell window, clone this repository (or update your existing copy), enter the project folder, and run `npm run ai:local`.
+4. Keep that window open. The bridge prints a one-time private access code each time it starts.
+5. Open CineForge on the same Windows PC. In Settings, set the AI gateway URL to `http://127.0.0.1:8788/generate` and paste the printed code into the private access code field.
+6. Save settings, open a production, choose AI Writer, and generate a draft.
+
+The bridge listens only on `127.0.0.1` (this PC), accepts requests from the official GitHub Pages origin, and checks a random access code. It forwards prompts to Ollama on the same PC. Your prompts are processed locally by Ollama; they are not sent to OpenAI by this bridge. Keep the terminal window open while using the local AI.
+
+**iPhone note:** this first connection is for CineForge running in a browser on the same Windows PC as Ollama. An iPhone cannot reach the PC's `127.0.0.1`. A separate private-network connection will be needed for iPhone access; do not expose the bridge directly to the public internet.
+
+The local model uses your PC's resources and may respond more slowly to large requests. Video generation is not included in this text-AI bridge.
