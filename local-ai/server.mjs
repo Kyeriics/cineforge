@@ -61,8 +61,7 @@ const server = http.createServer(async (req, res) => {
           { role: "user", content: body.prompt }
         ],
         options: { temperature: 0.85, num_ctx: 8192, num_predict: Math.min(2400, Math.max(128, Number(body.maxTokens) || 900)) }
-      }),
-      signal: AbortSignal.timeout(900000)
+      })
     });
     const data = await upstream.json().catch(() => ({}));
     if (!upstream.ok) return send(res, 502, { error: data.error || "Ollama could not complete the request. Check that it is running and the model is installed." });
@@ -70,8 +69,8 @@ const server = http.createServer(async (req, res) => {
     if (!text.trim()) return send(res, 502, { error: "The local model returned an empty response." });
     return send(res, 200, { text, model: data.model || MODEL, local: true });
   } catch (error) {
-    const message = error.name === "TimeoutError"
-      ? "The model took too long. Try a shorter request."
+    const message = error.name === "AbortError"
+      ? "The request was stopped."
       : "Could not reach Ollama. Make sure Ollama is running on this PC.";
     return send(res, 502, { error: message });
   }
