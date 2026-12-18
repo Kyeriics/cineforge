@@ -69,3 +69,7 @@
 .ai-status{border:1px solid #665334;background:#201b16;color:#d0b675}
 .ai-settings .field-label{margin-top:13px}
 .ai-settings .field-label input{max-width:100%}
+
+
+/* AI Writer controls and live generation status */
+.ai-control-grid{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}.ai-control-grid .field-label{margin-top:8px}.ai-status{font-variant-numeric:tabular-nums}.ai-writer .ai-result{min-height:320px}@media(max-width:650px){.ai-control-grid{grid-template-columns:1fr}}
