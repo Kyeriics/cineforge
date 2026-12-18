@@ -49,6 +49,9 @@ const server = http.createServer(async (req, res) => {
   try { body = JSON.parse(raw); } catch { return send(res, 400, { error: "Request must be valid JSON." }); }
   if (typeof body.prompt !== "string" || !body.prompt.trim()) return send(res, 400, { error: "A prompt is required." });
 
+  const generationController = new AbortController();
+  res.on("close", () => { if (!res.writableEnded) generationController.abort(); });
+
   try {
     const upstream = await fetch(`${OLLAMA_URL}/api/chat`, {
       method: "POST",
@@ -61,7 +64,8 @@ const server = http.createServer(async (req, res) => {
           { role: "user", content: body.prompt }
         ],
         options: { temperature: 0.85, num_ctx: 8192, num_predict: Math.min(2400, Math.max(128, Number(body.maxTokens) || 900)) }
-      })
+      }),
+      signal: generationController.signal
     });
     const data = await upstream.json().catch(() => ({}));
     if (!upstream.ok) return send(res, 502, { error: data.error || "Ollama could not complete the request. Check that it is running and the model is installed." });
@@ -69,6 +73,7 @@ const server = http.createServer(async (req, res) => {
     if (!text.trim()) return send(res, 502, { error: "The local model returned an empty response." });
     return send(res, 200, { text, model: data.model || MODEL, local: true });
   } catch (error) {
+    if (generationController.signal.aborted) return;
     const message = error.name === "AbortError"
       ? "The request was stopped."
       : "Could not reach Ollama. Make sure Ollama is running on this PC.";
